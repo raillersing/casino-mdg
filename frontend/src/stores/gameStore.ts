@@ -48,7 +48,10 @@ interface GameState {
 
 const guestKey = "mdg_guest";
 function readSavedGuest() {
-  if (typeof window === "undefined" || !localStorage.getItem("mdg_access_token"))
+  if (
+    typeof window === "undefined" ||
+    !localStorage.getItem("mdg_access_token")
+  )
     return null;
   try {
     return JSON.parse(localStorage.getItem(guestKey) || "null");

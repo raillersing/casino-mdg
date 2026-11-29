@@ -74,7 +74,9 @@ export function Layout({ children }: { children: ReactNode }) {
         if (current.phone?.startsWith("guest_")) {
           sessionStore.setGuestMode(
             current.display_name,
-            wallet?.currency === "SIM" ? wallet.balance : sessionStore.guestBalance,
+            wallet?.currency === "SIM"
+              ? wallet.balance
+              : sessionStore.guestBalance,
           );
         } else {
           sessionStore.clearGuestMode();
@@ -248,7 +250,11 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="guest-banner" role="status">
             <div>
               <Sparkles size={14} />
-              <span>{i18n.language.startsWith("mg") ? "Vahiny · SIM ihany" : "Mode invité · SIM uniquement"}</span>
+              <span>
+                {i18n.language.startsWith("mg")
+                  ? "Vahiny · SIM ihany"
+                  : "Mode invité · SIM uniquement"}
+              </span>
             </div>
             <Link to="/auth" className="button button-small button-gold">
               {t("layout.connect")}

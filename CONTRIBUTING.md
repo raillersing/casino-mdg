@@ -1,6 +1,8 @@
 # CONTRIBUTING.md — Casino MDG
 ## Guide de contribution
 
+**Règles de référence :** [AGENTS.md](AGENTS.md) et [workflow d’ingénierie](docs/ENGINEERING-WORKFLOW.md).
+
 **Projet** : iGaming Madagascar Platform  
 **Langages** : Python (Django), Go (Game Engine), TypeScript (React)  
 **Workflow** : GitHub Flow (branch feature → PR → review → merge)
@@ -55,8 +57,7 @@ casino-mdg/
 
 | Branche | Usage |
 |---------|-------|
-| `main` | Production (protégée) |
-| `develop` | Intégration (par défaut pour PR) |
+| `master` | Branche d’intégration et source de production ; protection à vérifier |
 | `feature/xxx` | Nouvelle fonctionnalité |
 | `bugfix/xxx` | Correction bug |
 | `hotfix/xxx` | Correction urgente production |
@@ -76,12 +77,12 @@ refactor(auth): extraire service JWT
 
 ### 2.3 Pull Requests
 
-1. Créer branche depuis `develop`
-2. Développer + tests
-3. Pousser branche + créer PR vers `develop`
-4. Review obligatoire (1 approbation minimum)
-5. CI verte (lint, tests, build)
-6. Squash merge
+1. Créer une branche depuis `master` à jour, ou reprendre la PR assignée.
+2. Implémenter le lot et ses tests ; exécuter `bash scripts/check-local.sh all` ou les scopes concernés.
+3. Publier une révision cohérente et ouvrir une PR vers `master`.
+4. Relire les changements et documenter les validations et limites.
+5. Exiger les dix contrôles CI verts sur le SHA exact avant fusion.
+6. Squash merge puis vérifier la CI de `master`. Le déploiement est une étape distincte.
 
 ---
 
@@ -90,7 +91,7 @@ refactor(auth): extraire service JWT
 ### 3.1 Python (Django)
 
 - **Formatter** : Black (line length 88)
-- **Linter** : Ruff
+- **Linter** : isort (profil Black) et Flake8 (100 caractères) ; mypy actuellement consultatif
 - **Type hints** : Obligatoires sur les fonctions publiques
 - **Docstrings** : Google style
 
@@ -194,7 +195,7 @@ pytest --cov=apps --cov-report=html
 - Unit tests : `test_*.py` dans chaque app
 - Integration tests : `tests/integration/`
 - Factory Boy pour fixtures
-- Coverage minimum : **80%**
+- Coverage minimum : **80%** (objectif non bloquant actuellement)
 
 ### 4.2 Go
 
@@ -206,7 +207,7 @@ go tool cover -html=coverage.out
 
 - Benchmarks pour perf critiques (`*_test.go` avec `func BenchmarkXxx`)
 - Race detector obligatoire (`-race`)
-- Coverage minimum : **85%**
+- Coverage minimum : **85%** (objectif non bloquant actuellement)
 
 ### 4.3 React
 
@@ -217,7 +218,7 @@ npm test -- --coverage
 
 - Unit tests : Vitest + React Testing Library
 - E2E tests : Playwright
-- Coverage minimum : **70%**
+- Coverage minimum : **70%** (objectif non bloquant actuellement)
 
 ---
 
@@ -232,7 +233,7 @@ python manage.py migrate
 ```
 
 - Toujours nommer les migrations (`--name`)
-- Ne jamais modifier une migration déjà mergée sur `develop`
+- Ne jamais modifier une migration déjà mergée sur `master`
 - Seed data : `backend/apps/*/fixtures/`
 
 ### 5.2 Seeds dev
@@ -250,15 +251,15 @@ python manage.py loaddata apps/wallet/fixtures/dev_transactions.json
 ### 6.1 Prérequis
 
 - Docker + Docker Compose
-- Node.js 18+
-- Python 3.11+
-- Go 1.21+
+- Node.js 22
+- Python 3.12
+- Go : version exacte définie dans `.github/workflows/ci.yml`
 
 ### 6.2 Quick start
 
 ```bash
 # 1. Cloner le repo
-git clone git@github.com:org/casino-mdg.git
+git clone git@github.com:raillersing/casino-mdg.git
 cd casino-mdg
 
 # 2. Configurer environnement
@@ -281,7 +282,7 @@ go run ./cmd/casino-game-engine
 
 # 6. Frontend
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 

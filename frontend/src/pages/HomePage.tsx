@@ -98,7 +98,10 @@ export function HomePage() {
                   navigate("/games?intent=matchmaking");
                 } catch {
                   setJoinError(
-                    tr("Connexion impossible. Réessayez.", "Tsy afaka mifandray. Andramo indray."),
+                    tr(
+                      "Connexion impossible. Réessayez.",
+                      "Tsy afaka mifandray. Andramo indray.",
+                    ),
                   );
                 } finally {
                   setJoining(false);

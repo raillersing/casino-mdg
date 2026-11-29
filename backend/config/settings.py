@@ -242,7 +242,8 @@ SECURE_REDIRECT_EXEMPT = [
     # Private engine RPC: authenticated shared-secret endpoints only.
     # Production ingress blocks /api/v1/games/internal/ from the public network.
     r"^api/v1/games/internal/sessions/[0-9]+/$",
-    r"^api/v1/games/internal/tables/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/finance/$",
+    r"^api/v1/games/internal/tables/"
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/finance/$",
     r"^api/v1/games/internal/human-activity/$",
     r"^api/v1/games/internal/bots/session-complete/$",
     r"^api/v1/games/internal/settle-round/$",

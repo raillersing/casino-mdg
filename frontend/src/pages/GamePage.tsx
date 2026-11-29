@@ -1886,10 +1886,9 @@ export function GamePage() {
 
   useEffect(() => {
     if (!accessToken) {
-      void ensureGuestSession("Joueur")
-        .catch((err) => {
-          console.warn("Guest auto-login failed:", err);
-        });
+      void ensureGuestSession("Joueur").catch((err) => {
+        console.warn("Guest auto-login failed:", err);
+      });
     }
   }, [accessToken]);
 
