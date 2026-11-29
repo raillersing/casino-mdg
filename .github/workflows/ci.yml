@@ -2,10 +2,16 @@ name: CI/CD Pipeline
 
 on:
   workflow_dispatch:
+  # Feature branches are validated through pull requests, not duplicate push runs.
   push:
-    branches: [master, main, develop, feature/*, feat/**, fix/**]
+    branches: [master, main, develop]
   pull_request:
     branches: [master, main, develop, feature/*, feat/**, fix/**]
+
+# Cancel obsolete PR revisions, but never interrupt integration-branch checks.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PYTHON_VERSION: "3.12"

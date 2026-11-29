@@ -44,9 +44,7 @@ class GuestAccessTests(TestCase):
         self.client.credentials(
             HTTP_AUTHORIZATION="Bearer " + refreshed.json()["access"]
         )
-        self.assertEqual(
-            self.client.get("/api/v1/auth/me/").json()["id"], str(user.pk)
-        )
+        self.assertEqual(self.client.get("/api/v1/auth/me/").json()["id"], str(user.pk))
         self.assertEqual(
             WalletTransaction.objects.filter(user=user, type="bonus").count(), 1
         )

@@ -567,9 +567,14 @@ class TableListCreateView(APIView):
                 created_by=request.user, creation_key=creation_key
             ).first()
             if existing:
-                if request.user.phone.startswith("guest_") and existing.stake_amount > 0:
+                if (
+                    request.user.phone.startswith("guest_")
+                    and existing.stake_amount > 0
+                ):
                     return Response(
-                        {"detail": "Le mode invité est réservé aux tables gratuites SIM."},
+                        {
+                            "detail": "Le mode invité est réservé aux tables gratuites SIM."
+                        },
                         status=403,
                     )
                 if existing.creation_payload_hash != creation_hash:

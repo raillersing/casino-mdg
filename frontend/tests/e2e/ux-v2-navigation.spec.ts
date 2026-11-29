@@ -71,14 +71,14 @@ test("home offers a clear public-games path and does not show false activity", a
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
+  await signIn(page);
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Une partie, ensemble ?" }),
   ).toBeVisible();
-  await expect(page.locator(".home-game-primary")).toHaveAttribute(
-    "href",
-    "/games?intent=matchmaking",
-  );
+  const playButton = page.getByRole("button", { name: "Jouer maintenant" });
+  await expect(playButton).toBeVisible();
+  await expect(playButton).toBeEnabled();
   await expect(
     page.getByRole("link", { name: /Créer une table/i }),
   ).toBeVisible();
@@ -88,6 +88,8 @@ test("home offers a clear public-games path and does not show false activity", a
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await playButton.click();
+  await expect(page).toHaveURL(/\/games\?intent=matchmaking$/);
 });
 
 test("my parties distinguishes engine-confirmed games from reserved seats", async ({

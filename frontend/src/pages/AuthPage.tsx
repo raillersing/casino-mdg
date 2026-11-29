@@ -210,13 +210,18 @@ export function AuthPage() {
                       await ensureGuestSession();
                       const next = searchParams.get("next");
                       navigate(
-                        next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/backoffice")
+                        next &&
+                          next.startsWith("/") &&
+                          !next.startsWith("//") &&
+                          !next.startsWith("/backoffice")
                           ? next
                           : "/games?intent=matchmaking",
                       );
                     } catch (err) {
                       setError(
-                        err instanceof Error ? err.message : "Connexion invitée impossible.",
+                        err instanceof Error
+                          ? err.message
+                          : "Connexion invitée impossible.",
                       );
                     } finally {
                       setLoading(false);

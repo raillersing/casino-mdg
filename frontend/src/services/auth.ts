@@ -148,7 +148,9 @@ export function createGuestToken(displayName: string) {
 
 // All entry points share a single server-backed session request.
 let guestRequest: Promise<string> | null = null;
-export function ensureGuestSession(displayName = "Joueur Invité"): Promise<string> {
+export function ensureGuestSession(
+  displayName = "Joueur Invité",
+): Promise<string> {
   const current = useGameStore.getState().accessToken;
   if (current) return Promise.resolve(current);
   if (!guestRequest) {
