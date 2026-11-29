@@ -217,7 +217,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="main-shell">
+      <div className={`main-shell ${isGamePage ? "is-game-page" : ""}`}>
         {isGuest && !accessToken && (
           <div className="guest-banner" role="status">
             <div>
@@ -332,57 +332,59 @@ export function Layout({ children }: { children: ReactNode }) {
           onClose={() => setShowSocialModal(false)}
         />
 
-        {/* Bottom Navigation Bar (mobile) — 4 onglets tactiles haute-visibilité */}
-        <nav
-          className={`bottom-nav ${isGamePage ? "hidden" : ""}`}
-          aria-label={`${t("a11y.primaryNavigation")} — mobile barre`}
-        >
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) => (isActive ? "active" : "")}
-            onClick={() => haptics.tabChange()}
+        {/* Bottom Navigation Bar (mobile) — masquée sur les tables de jeu pour ne jamais recouvrir les commandes */}
+        {!isGamePage && (
+          <nav
+            className="bottom-nav"
+            aria-label={`${t("a11y.primaryNavigation")} — mobile barre`}
           >
-            <Home size={20} />
-            <span>{t("nav.home") || "Accueil"}</span>
-          </NavLink>
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) => (isActive ? "active" : "")}
+              onClick={() => haptics.tabChange()}
+            >
+              <Home size={20} />
+              <span>{t("nav.home") || "Accueil"}</span>
+            </NavLink>
 
-          <NavLink
-            to="/games"
-            className={({ isActive }) =>
-              isActive ||
-              location.pathname.startsWith("/play/") ||
-              location.pathname.startsWith("/lobby/")
-                ? "active"
-                : ""
-            }
-          >
-            <Gamepad2 size={22} />
-            <span>{t("nav.games")}</span>
-          </NavLink>
+            <NavLink
+              to="/games"
+              className={({ isActive }) =>
+                isActive ||
+                location.pathname.startsWith("/play/") ||
+                location.pathname.startsWith("/lobby/")
+                  ? "active"
+                  : ""
+              }
+            >
+              <Gamepad2 size={22} />
+              <span>{t("nav.games")}</span>
+            </NavLink>
 
-          <NavLink
-            to="/mes-parties"
-            className={({ isActive }) => (isActive ? "active" : "")}
-            onClick={() => haptics.tabChange()}
-          >
-            <Users size={20} />
-            <span>{t("nav.myGames", "Mes parties")}</span>
-          </NavLink>
+            <NavLink
+              to="/mes-parties"
+              className={({ isActive }) => (isActive ? "active" : "")}
+              onClick={() => haptics.tabChange()}
+            >
+              <Users size={20} />
+              <span>{t("nav.myGames", "Mes parties")}</span>
+            </NavLink>
 
-          <NavLink
-            to={user ? "/profile" : "/auth"}
-            className={({ isActive }) => (isActive ? "active" : "")}
-            onClick={() => haptics.tabChange()}
-          >
-            <CircleUserRound size={20} />
-            <span>
-              {user
-                ? t("nav.profile") || "Profil"
-                : t("nav.login") || "Connexion"}
-            </span>
-          </NavLink>
-        </nav>
+            <NavLink
+              to={user ? "/profile" : "/auth"}
+              className={({ isActive }) => (isActive ? "active" : "")}
+              onClick={() => haptics.tabChange()}
+            >
+              <CircleUserRound size={20} />
+              <span>
+                {user
+                  ? t("nav.profile") || "Profil"
+                  : t("nav.login") || "Connexion"}
+              </span>
+            </NavLink>
+          </nav>
+        )}
       </div>
     </div>
   );

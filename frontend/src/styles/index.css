@@ -7776,12 +7776,22 @@ h3 {
   width: 100% !important;
 }
 
-.device-mobile .bottom-nav {
+.device-mobile .bottom-nav:not(.hidden) {
   display: flex !important;
+}
+
+.device-mobile .bottom-nav.hidden,
+.bottom-nav.hidden {
+  display: none !important;
 }
 
 .device-mobile .content {
   padding-bottom: 76px;
+}
+
+.main-shell.is-game-page .content,
+.device-mobile .main-shell.is-game-page .content {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
 .device-desktop .sidebar {

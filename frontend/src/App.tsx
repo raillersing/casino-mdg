@@ -8,6 +8,7 @@ import { GamePage } from "@pages/GamePage";
 import { WalletPage } from "@pages/WalletPage";
 import { ProfilePage } from "@pages/ProfilePage";
 import { AuthPage } from "@pages/AuthPage";
+import { TermsPage } from "@pages/TermsPage";
 import { NotFoundPage } from "@pages/NotFoundPage";
 import { SupportPage } from "@pages/SupportPage";
 import { BackofficePage } from "@pages/BackofficePage";
@@ -26,6 +27,7 @@ function App() {
         <Route path="/games" element={<GamesPage />} />
         <Route path="/mes-parties" element={<MyPartiesPage />} />
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="/lobby" element={<LobbyPage />} />
         <Route path="/lobby/:gameType" element={<LobbyPage />} />
         <Route path="/play/:gameType" element={<PlayRedirect />} />

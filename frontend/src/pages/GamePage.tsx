@@ -1856,21 +1856,42 @@ export function GamePage() {
     },
     [],
   );
+  const isAdmissionValidForTable = useCallback(
+    (ticket: string, targetTableId?: string): boolean => {
+      if (!ticket) return false;
+      try {
+        const claims = JSON.parse(
+          atob(ticket.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+        ) as { exp?: number; table_id?: string };
+        if (claims.exp && claims.exp <= Date.now() / 1000 + 10) return false;
+        if (
+          targetTableId &&
+          claims.table_id &&
+          claims.table_id !== targetTableId
+        ) {
+          return false;
+        }
+        return true;
+      } catch {
+        // Non-JWT test tokens remain accepted when table matches.
+        return !targetTableId || Boolean(ticket);
+      }
+    },
+    [],
+  );
+  const admissionTokenRef = useRef(admissionToken);
+  admissionTokenRef.current = admissionToken;
   const refreshedAdmission = useRef("");
   useEffect(() => {
     refreshedAdmission.current = "";
   }, [admissionToken, engineTableId]);
   const getConnectionToken = async () => {
-    const ticket = refreshedAdmission.current || admissionToken;
-    if (ticket) {
-      try {
-        const claims = JSON.parse(
-          atob(ticket.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
-        );
-        if (!claims.exp || claims.exp > Date.now() / 1000 + 10) return ticket;
-      } catch {
-        return ticket;
-      }
+    const ticket = refreshedAdmission.current || admissionTokenRef.current;
+    if (
+      ticket &&
+      isAdmissionValidForTable(ticket, engineTableId || undefined)
+    ) {
+      return ticket;
     }
     if (!accessToken || !engineTableId) throw new Error("Admission requise");
     const admission = await getTableAdmission(engineTableId, accessToken);
@@ -1879,6 +1900,7 @@ export function GamePage() {
   };
   const { ws, send, latency } = useWebSocket(socketUrl, {
     enabled: Boolean(engineTableId && admissionToken),
+    connectionKey: engineTableId,
     token: admissionToken || undefined,
     getConnectionToken,
     onOpen: handleSocketOpen,
@@ -1900,10 +1922,10 @@ export function GamePage() {
   }, [accessToken, setGuestMode, setSession]);
 
   useEffect(() => {
-    if (tableId && (admissionToken || accessToken))
-      setConnectionState("connecting");
-    else if (demoAi && !engineTableId) setConnectionState("offline");
-  }, [accessToken, admissionToken, demoAi, engineTableId, tableId]);
+    if (demoAi && !engineTableId) {
+      setConnectionState("offline");
+    }
+  }, [demoAi, engineTableId]);
 
   useEffect(() => {
     if (demoAi)
@@ -1919,24 +1941,28 @@ export function GamePage() {
       send({
         type: "heartbeat",
         table_id: engineTableId,
-        sequence,
+        sequence: sequenceRef.current,
         timestamp: new Date().toISOString(),
       });
     }, 15000);
     return () => window.clearInterval(heartbeat);
-  }, [accessToken, admissionToken, engineTableId, send, sequence]);
+  }, [accessToken, admissionToken, engineTableId, send]);
 
   useEffect(() => {
     if (!tableId || invitation) return;
+    let active = true;
     if (demoAi) {
       if (demoTableId) {
         resolvedTableIdRef.current = demoTableId;
         setResolvedTableId(demoTableId);
       }
-      if (demoTableId && admissionToken) {
+      if (
+        demoTableId &&
+        isAdmissionValidForTable(admissionTokenRef.current, demoTableId)
+      ) {
         return;
       }
-      if (accessToken && !admissionToken) {
+      if (accessToken && !admissionTokenRef.current) {
         const bots = gameType === "poker" ? 8 : gameType === "rami" ? 1 : 3;
         void startBotSimulation(
           accessToken,
@@ -1946,6 +1972,7 @@ export function GamePage() {
           `auto-sim-${Date.now()}`,
           bots,
         ).then((session) => {
+          if (!active) return;
           if (session?.table_id) {
             resolvedTableIdRef.current = session.table_id;
             setResolvedTableId(session.table_id);
@@ -1955,10 +1982,13 @@ export function GamePage() {
           }
         });
       }
-      return;
+      return () => {
+        active = false;
+      };
     }
     getTables(gameType, accessToken || undefined)
       .then(({ results }) => {
+        if (!active) return;
         const match = results.find(
           (table) =>
             table.table_code === tableId ||
@@ -1971,16 +2001,23 @@ export function GamePage() {
           resolvedTableIdRef.current = match.id;
           setResolvedTableId(match.id);
           if (accessToken && !demoAi) {
+            // Preserve an already valid admission ticket for this table to avoid
+            // tearing down and reopening an active WebSocket connection.
+            if (isAdmissionValidForTable(admissionTokenRef.current, match.id)) {
+              return;
+            }
             if (spectator) {
               void getTableAdmission(
                 match.id,
                 accessToken,
                 match.access_code || undefined,
               )
-                .then((admission) =>
-                  setAdmissionToken(admission.admission_token),
-                )
-                .catch((error) => setGameConnectionError(String(error)));
+                .then((admission) => {
+                  if (active) setAdmissionToken(admission.admission_token);
+                })
+                .catch((error) => {
+                  if (active) setGameConnectionError(String(error));
+                });
               return;
             }
             if (
@@ -2000,6 +2037,7 @@ export function GamePage() {
               match.access_code || undefined,
             )
               .then((res) => {
+                if (!active) return;
                 if (res?.table) setTableMeta(res.table);
                 if (res?.admission_token) {
                   setAdmissionToken(res.admission_token);
@@ -2012,7 +2050,7 @@ export function GamePage() {
                   match.access_code || undefined,
                 )
                   .then((adm) => {
-                    if (adm?.admission_token) {
+                    if (active && adm?.admission_token) {
                       setAdmissionToken(adm.admission_token);
                     }
                   })
@@ -2021,68 +2059,50 @@ export function GamePage() {
           }
         } else if (accessToken && !demoAi && tableId) {
           // Attempt direct join by code or table ID (for private rooms)
+          if (
+            demoTableId &&
+            isAdmissionValidForTable(admissionTokenRef.current, demoTableId)
+          ) {
+            resolvedTableIdRef.current = demoTableId;
+            setResolvedTableId(demoTableId);
+            return;
+          }
           void joinTableByCode(accessToken, tableId)
             .then((res) => {
+              if (!active) return;
               if (res?.table) {
                 setTableMeta(res.table);
                 resolvedTableIdRef.current = res.table.id;
                 setResolvedTableId(res.table.id);
-                if (res.admission_token) {
+                if (
+                  res.admission_token &&
+                  !isAdmissionValidForTable(
+                    admissionTokenRef.current,
+                    res.table.id,
+                  )
+                ) {
                   setAdmissionToken(res.admission_token);
                 }
               }
             })
             .catch(() => {
+              if (!active) return;
               resolvedTableIdRef.current = tableId;
               setResolvedTableId(tableId);
             });
-        } else if (demoAi && accessToken) {
-          const bots = gameType === "poker" ? 8 : gameType === "rami" ? 1 : 3;
-          void startBotSimulation(
-            accessToken,
-            (gameType as "poker" | "belote" | "rami" | "ludo" | "domino") ||
-              "poker",
-            "balanced",
-            `auto-sim-${Date.now()}`,
-            bots,
-          ).then((session) => {
-            if (session?.table_id) {
-              resolvedTableIdRef.current = session.table_id;
-              setResolvedTableId(session.table_id);
-              if (session.admission_token) {
-                setAdmissionToken(session.admission_token);
-              }
-            }
-          });
         } else {
           resolvedTableIdRef.current = tableId;
           setResolvedTableId(tableId);
         }
       })
       .catch(() => {
-        if (demoAi && accessToken) {
-          const bots = gameType === "poker" ? 8 : gameType === "rami" ? 1 : 3;
-          void startBotSimulation(
-            accessToken,
-            (gameType as "poker" | "belote" | "rami" | "ludo" | "domino") ||
-              "poker",
-            "balanced",
-            `auto-sim-${Date.now()}`,
-            bots,
-          ).then((session) => {
-            if (session?.table_id) {
-              resolvedTableIdRef.current = session.table_id;
-              setResolvedTableId(session.table_id);
-              if (session.admission_token) {
-                setAdmissionToken(session.admission_token);
-              }
-            }
-          });
-        } else {
-          resolvedTableIdRef.current = tableId;
-          setResolvedTableId(tableId);
-        }
+        if (!active) return;
+        resolvedTableIdRef.current = demoTableId || tableId;
+        setResolvedTableId(demoTableId || tableId);
       });
+    return () => {
+      active = false;
+    };
   }, [
     accessToken,
     demoAi,
@@ -2092,7 +2112,7 @@ export function GamePage() {
     navigate,
     spectator,
     invitation,
-    admissionToken,
+    isAdmissionValidForTable,
   ]);
 
   useEffect(() => {
@@ -2563,7 +2583,7 @@ export function GamePage() {
         <p className="secure-note game-sync-note">{invitationState}</p>
       )}
       {connectionState === "connected" && (
-        <p
+        <div
           className="secure-note game-sync-note"
           style={{
             display: "flex",
@@ -2577,7 +2597,7 @@ export function GamePage() {
             {lastAction ? ` · ${lastAction}` : ""}
           </span>
           <NetworkQualityBadge overrideLatency={latency} compact />
-        </p>
+        </div>
       )}
       {gameType !== "poker" && actionLog.length > 0 && (
         <details className="board-action-history">
@@ -3254,9 +3274,9 @@ export function GamePage() {
             </div>
           </div>
 
-          {/* Quick Interactive Actions */}
-          <div className="ludo-arena-quick-actions">
-            {finishedInfo ? (
+          {/* Post-game actions only; turn actions live in the primary .game-controls bar */}
+          {finishedInfo && (
+            <div className="ludo-arena-quick-actions">
               <div
                 style={{
                   display: "flex",
@@ -3295,77 +3315,8 @@ export function GamePage() {
                   🏆 Tableau des scores
                 </button>
               </div>
-            ) : (
-              <>
-                {isMyTurn && Boolean(gameState?.can_roll ?? true) && (
-                  <button
-                    type="button"
-                    className="ludo-roll-dice-btn"
-                    onClick={() => {
-                      sendGameAction("roll_dice");
-                    }}
-                  >
-                    🎲 {t("game.rollDice") || "Lancer le Dé"}
-                  </button>
-                )}
-
-                {isMyTurn &&
-                  Boolean(gameState?.can_move) &&
-                  Array.isArray(gameState?.valid_moves) &&
-                  (gameState.valid_moves as number[]).length > 0 && (
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "8px",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: "0.85rem",
-                          color: "#ffd700",
-                          fontWeight: 700,
-                        }}
-                      >
-                        Dé: {Number(gameState?.last_roll ?? 0)} — Déplacez un
-                        pion :
-                      </span>
-                      {(gameState.valid_moves as number[]).map((pId) => (
-                        <button
-                          key={`quick-pawn-${pId}`}
-                          type="button"
-                          className="button button-gold button-small"
-                          onClick={() => {
-                            sendGameAction("move_pawn", { pawn_id: pId });
-                          }}
-                          style={{ padding: "8px 14px", fontWeight: 700 }}
-                        >
-                          ♟️ Avancer Pion #{pId + 1}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                {!isMyTurn && (
-                  <span
-                    style={{
-                      fontSize: "0.85rem",
-                      color: "rgba(255, 255, 255, 0.6)",
-                    }}
-                  >
-                    ⏳ Tour de l'adversaire (
-                    {nameForPlayer(
-                      String(
-                        statePlayers[Number(gameState?.current ?? 0)]?.id || "",
-                      ),
-                    )}
-                    )…
-                  </span>
-                )}
-              </>
-            )}
-          </div>
+            </div>
+          )}
 
           {finishedInfo && (
             <div

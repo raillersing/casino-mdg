@@ -94,6 +94,10 @@ export function LobbyPage() {
   );
   const [query, setQuery] = useState("");
   const [tables, setTables] = useState<GameTable[]>([]);
+  const [hasLoadedTables, setHasLoadedTables] = useState(false);
+  const hasLoadedTablesRef = useRef(false);
+  hasLoadedTablesRef.current = hasLoadedTables;
+  const [tablesStale, setTablesStale] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tableLoadError, setTableLoadError] = useState("");
@@ -356,8 +360,15 @@ export function LobbyPage() {
       return;
     }
     getTables(filter === "all" ? "Tous" : filter, accessToken || undefined)
-      .then((payload) => setTables(payload.results))
-      .catch((reason: Error) => setTableLoadError(reason.message))
+      .then((payload) => {
+        setTables(payload.results);
+        setHasLoadedTables(true);
+        setTablesStale(false);
+      })
+      .catch((reason: Error) => {
+        setTableLoadError(reason.message);
+        setTablesStale((prev) => prev || hasLoadedTablesRef.current);
+      })
       .finally(() => setLoading(false));
   }, [filter, accessToken]);
 
@@ -381,10 +392,14 @@ export function LobbyPage() {
         );
         if (mounted) {
           setTables(payload.results);
+          setHasLoadedTables(true);
           setTableLoadError("");
+          setTablesStale(false);
         }
       } catch {
-        // Preserve the last known list on transient mobile network errors.
+        // Preserve the last known list on transient mobile network errors,
+        // and clearly signal that the displayed list may be stale.
+        if (mounted) setTablesStale(true);
       } finally {
         inFlight = false;
       }
@@ -654,7 +669,7 @@ export function LobbyPage() {
         setGuestMode(auth.user.display_name, auth.wallet.balance);
         token = auth.access;
       } catch {
-        navigate("/auth");
+        navigate(`/auth?next=${encodeURIComponent(`/lobby/${gameType}`)}`);
         return;
       }
     }
@@ -697,7 +712,9 @@ export function LobbyPage() {
         setGuestMode(auth.user.display_name, auth.wallet.balance);
         token = auth.access;
       } catch {
-        navigate("/auth");
+        navigate(
+          `/auth?next=${encodeURIComponent(`/lobby/${table.game_type}?join=${table.id}`)}`,
+        );
         return;
       }
     }
@@ -930,8 +947,15 @@ export function LobbyPage() {
               >
                 {liveStats?.games?.[urlGameType!] &&
                   `${liveStats.games[urlGameType!].online_players} ${mg ? "mifandray" : "en ligne"} · `}
-                {shown.length}{" "}
-                {mg ? "latabatra misokatra" : "table(s) ouverte(s)"}
+                {loading && !hasLoadedTables
+                  ? mg
+                    ? "Mampakatra ny latabatra…"
+                    : "Chargement des tables…"
+                  : tableLoadError && !hasLoadedTables
+                    ? mg
+                      ? "Tsy azo alaina ny latabatra"
+                      : "Disponibilité indisponible"
+                    : `${shown.length} ${mg ? "latabatra misokatra" : "table(s) ouverte(s)"}${tablesStale ? (mg ? " · mety ho lany andro" : " · données peut-être périmées") : ""}`}
               </p>
             </div>
           </div>
@@ -1063,8 +1087,13 @@ export function LobbyPage() {
                 fontWeight: 600,
               }}
               onClick={() => {
-                if (!accessToken) navigate("/auth?next=/lobby");
-                else setShowJoinPrivate(true);
+                if (!accessToken) {
+                  navigate(
+                    `/auth?next=${encodeURIComponent("/lobby?action=join-private")}`,
+                  );
+                } else {
+                  setShowJoinPrivate(true);
+                }
               }}
             >
               <Lock size={14} /> Rejoindre par Code
@@ -1073,16 +1102,21 @@ export function LobbyPage() {
               type="button"
               className="button button-gold button-small"
               onClick={() => {
-                if (!accessToken) navigate("/auth?next=/lobby");
-                else {
-                  setCreateTableGame(
-                    ["belote", "domino", "ludo", "rami", "poker"].includes(
-                      filter,
-                    )
-                      ? (filter as
-                          "belote" | "domino" | "ludo" | "rami" | "poker")
-                      : "belote",
+                const chosenGame = [
+                  "belote",
+                  "domino",
+                  "ludo",
+                  "rami",
+                  "poker",
+                ].includes(filter)
+                  ? (filter as "belote" | "domino" | "ludo" | "rami" | "poker")
+                  : "belote";
+                if (!accessToken) {
+                  navigate(
+                    `/auth?next=${encodeURIComponent(`/lobby/${chosenGame}?action=create`)}`,
                   );
+                } else {
+                  setCreateTableGame(chosenGame);
                   setShowCreateTable(true);
                 }
               }}
@@ -1363,7 +1397,13 @@ export function LobbyPage() {
               >
                 <span style={{ color: "var(--gold)" }}>{tab.icon}</span>
                 <span>{tab.label}</span>
-                <span className="lobby-cat-count">{tab.count}</span>
+                <span className="lobby-cat-count">
+                  {tab.key === "tournaments"
+                    ? tab.count
+                    : hasLoadedTables && !tableLoadError
+                      ? tab.count
+                      : "—"}
+                </span>
                 {Boolean(tab.online && tab.online > 0) && (
                   <span
                     style={{
@@ -1449,7 +1489,11 @@ export function LobbyPage() {
             </h2>
             {filter !== "tournaments" && (
               <span style={{ fontSize: "12px", color: "var(--muted)" }}>
-                {shown.length} table(s) ouverte(s)
+                {loading && !hasLoadedTables
+                  ? "Chargement…"
+                  : tableLoadError && !hasLoadedTables
+                    ? "Indisponible"
+                    : `${shown.length} table(s) ouverte(s)`}
               </span>
             )}
           </div>
@@ -1500,8 +1544,33 @@ export function LobbyPage() {
         <div className="game-lobby-table-heading">
           <h2>{t("discovery.availableTables")}</h2>
           <span>
-            {shown.length} {shown.length === 1 ? "table" : "tables"}
+            {loading && !hasLoadedTables
+              ? mg
+                ? "Mampakatra…"
+                : "Chargement…"
+              : tableLoadError && !hasLoadedTables
+                ? mg
+                  ? "Tsy azo alaina"
+                  : "Indisponible"
+                : `${shown.length} ${shown.length === 1 ? "table" : "tables"}`}
           </span>
+        </div>
+      )}
+      {tablesStale && shown.length > 0 && filter !== "tournaments" && (
+        <div className="lobby-stale-banner" role="status">
+          <span>
+            {mg
+              ? "Tsy azo nohavaozina ny lisitra — mety ho lany andro ireto latabatra ireto."
+              : "Actualisation impossible — cette liste de tables peut être périmée."}
+          </span>
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={refreshData}
+          >
+            <RotateCw size={14} className={loading ? "spin" : ""} />{" "}
+            {mg ? "Andramo indray" : "Réessayer"}
+          </button>
         </div>
       )}
       {/* 5. Main Content: Tournaments or Regular Table Cards Grid */}
@@ -1834,7 +1903,7 @@ export function LobbyPage() {
                         </button>
                       ) : (
                         <Link
-                          to="/auth?next=/lobby"
+                          to="/auth?next=%2Flobby%3Ffilter%3Dtournaments"
                           className="button button-gold table-card-join-btn"
                         >
                           Se connecter pour jouer <ArrowUpRight size={16} />
@@ -2225,16 +2294,22 @@ export function LobbyPage() {
                   type="button"
                   className="button button-gold button-small"
                   onClick={() => {
-                    if (!accessToken) navigate("/auth?next=/lobby");
-                    else {
-                      setCreateTableGame(
-                        ["belote", "domino", "ludo", "rami", "poker"].includes(
-                          filter,
-                        )
-                          ? (filter as
-                              "belote" | "domino" | "ludo" | "rami" | "poker")
-                          : "belote",
+                    const chosenGame = [
+                      "belote",
+                      "domino",
+                      "ludo",
+                      "rami",
+                      "poker",
+                    ].includes(filter)
+                      ? (filter as
+                          "belote" | "domino" | "ludo" | "rami" | "poker")
+                      : "belote";
+                    if (!accessToken) {
+                      navigate(
+                        `/auth?next=${encodeURIComponent(`/lobby/${chosenGame}?action=create`)}`,
                       );
+                    } else {
+                      setCreateTableGame(chosenGame);
                       setShowCreateTable(true);
                     }
                   }}

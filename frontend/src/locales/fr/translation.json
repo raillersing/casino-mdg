@@ -10,6 +10,7 @@
     "home": "Accueil",
     "play": "Jouer",
     "games": "Jeux",
+    "myGames": "Mes parties",
     "lobby": "Lobby",
     "navigation": "Navigation",
     "wallet": "Portefeuille",
@@ -329,7 +330,14 @@
     "automaticAction": "Automatique",
     "tableClosed": "Cette partie est terminée après le départ ou la déconnexion prolongée d’un joueur.",
     "recentActions": "Actions récentes",
-    "turnPassed": "Tour passé automatiquement"
+    "turnPassed": "Tour passé automatiquement",
+    "rollDice": "Lancer le dé",
+    "choosePawn": "Déplacer un pion",
+    "waitingOpponent": "Tour de l’adversaire…",
+    "noTiles": "Aucun domino en main",
+    "drawTile": "Piocher dans le talon",
+    "passDomino": "Passer (Bouder)",
+    "backLobby": "Retour aux tables"
   },
   "testGames": {
     "breadcrumb": "Jeux de hasard",
@@ -611,7 +619,9 @@
     "help": "Vous débutez ? Choisissez un jeu puis « Entraînement » pour découvrir son fonctionnement.",
     "lobbyTitle": "Trouvez votre table",
     "availableTables": "Tables disponibles",
-    "open": "Ouverte"
+    "open": "Ouverte",
+    "quickShortcuts": "Création rapide",
+    "createCustom": "Table personnalisée"
   },
   "welcome": {
     "title": "Une partie, ensemble ?",

@@ -303,22 +303,14 @@ export function GamesPage() {
                   </Link>
                 )}
 
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "8px",
-                    marginTop: "8px",
-                    padding: "0 4px",
-                  }}
-                >
+                <div className="discovery-secondary-actions">
                   <Link
                     to={
                       isMatching
                         ? `/lobby/${game.id}`
                         : `/lobby/${game.id}?action=matchmaking`
                     }
-                    className="button button-gold button-small"
+                    className="button button-secondary button-small"
                     onClick={() =>
                       void trackEvent("game_selected", {
                         game_type: game.id,
@@ -328,19 +320,14 @@ export function GamesPage() {
                         },
                       })
                     }
-                    style={{
-                      justifyContent: "center",
-                      fontWeight: 600,
-                      textDecoration: "none",
-                    }}
                   >
-                    <Zap size={14} />{" "}
+                    <Zap size={14} aria-hidden="true" />{" "}
                     {isMatching
                       ? mg
                         ? "Hijery latabatra"
                         : "Voir les tables"
                       : mg
-                        ? "Hilalao amin'ny hafa"
+                        ? "Hilalao an-tserasera"
                         : "Jouer en ligne"}
                   </Link>
 
@@ -348,7 +335,6 @@ export function GamesPage() {
                     <Link
                       to={`/lobby/${game.id}`}
                       className="button button-secondary button-small"
-                      style={{ justifyContent: "center", fontWeight: 600 }}
                     >
                       {mg ? "Hijery latabatra" : "Voir les tables"}
                     </Link>
@@ -358,15 +344,16 @@ export function GamesPage() {
                       className="button button-secondary button-small"
                       disabled={isLaunching}
                       onClick={() => void handleSoloPlay(game.id)}
-                      style={{ justifyContent: "center", fontWeight: 600 }}
                     >
                       {isLaunching ? (
                         <>
-                          <Loader2 size={14} className="spin" /> Lancement...
+                          <Loader2 size={14} className="spin" />{" "}
+                          {mg ? "Manomboka…" : "Lancement…"}
                         </>
                       ) : (
                         <>
-                          <Bot size={14} /> Solo vs IA
+                          <Bot size={14} aria-hidden="true" />{" "}
+                          {mg ? "Hianatra (IA)" : "S’entraîner (IA)"}
                         </>
                       )}
                     </button>

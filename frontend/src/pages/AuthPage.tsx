@@ -21,6 +21,49 @@ import {
   type AuthMethodCapabilities,
 } from "@/services/auth";
 
+const GAME_LABELS: Record<string, string> = {
+  belote: "Belote Malagasy",
+  domino: "Domino Double-Six",
+  ludo: "Ludo Mada",
+  rami: "Rami Malagasy",
+  poker: "Poker Texas Hold’em",
+};
+
+function describeNextAction(nextPath: string): string | null {
+  try {
+    const parsed = new URL(nextPath, "http://local");
+    const action = parsed.searchParams.get("action");
+    const matchLobby = parsed.pathname.match(
+      /^\/lobby\/(belote|domino|ludo|rami|poker)/,
+    );
+    const gameLabel = matchLobby ? GAME_LABELS[matchLobby[1]] : null;
+    if (action === "create") {
+      return gameLabel
+        ? `Connexion requise pour créer une table de ${gameLabel} et réserver votre siège. Vous reviendrez automatiquement sur le formulaire.`
+        : "Connexion requise pour créer une table et réserver votre siège. Vous y serez redirigé automatiquement.";
+    }
+    if (action === "join-private") {
+      return gameLabel
+        ? `Connexion requise pour rejoindre une table privée de ${gameLabel} par code. La fenêtre de saisie s’ouvrira après connexion.`
+        : "Connexion requise pour rejoindre une table privée par code. La fenêtre de saisie s’ouvrira automatiquement.";
+    }
+    if (action === "matchmaking") {
+      return gameLabel
+        ? `Connexion requise pour rechercher des adversaires de ${gameLabel} et réserver une place en multijoueur.`
+        : "Connexion requise pour lancer la recherche de joueurs en multijoueur.";
+    }
+    if (parsed.pathname.startsWith("/wallet")) {
+      return "Connexion requise pour consulter vos soldes MGA / SIM, vos dépôts et votre historique comptable.";
+    }
+    if (parsed.pathname.startsWith("/game/")) {
+      return "Connexion requise pour obtenir votre ticket d’admission et rejoindre la table.";
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthPage() {
   const { t } = useTranslation();
   const [phone, setPhone] = useState("");
@@ -31,6 +74,7 @@ export function AuthPage() {
   const [emailRequestId, setEmailRequestId] = useState("");
   const [authCapabilities, setAuthCapabilities] =
     useState<AuthMethodCapabilities | null>(null);
+  const [capabilitiesError, setCapabilitiesError] = useState(false);
   const [code, setCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [step, setStep] = useState<"phone" | "code" | "done">("phone");
@@ -41,6 +85,10 @@ export function AuthPage() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const rawNext = searchParams.get("next") || "/";
+  const safeNext =
+    rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+  const contextReason = describeNextAction(safeNext);
   const setUser = useGameStore((state) => state.setUser);
   const setAuthenticated = useGameStore((state) => state.setAuthenticated);
   const setSession = useGameStore((state) => state.setSession);
@@ -51,13 +99,14 @@ export function AuthPage() {
     getAuthMethods()
       .then((capabilities) => {
         if (!current) return;
+        setCapabilitiesError(false);
         setAuthCapabilities(capabilities);
         if (capabilities.default_channel) {
           setDeliveryMethod(capabilities.default_channel);
         }
       })
       .catch(() => {
-        // The OTP backend still enforces the actual policy on each request.
+        if (current) setCapabilitiesError(true);
       });
     return () => {
       current = false;
@@ -130,7 +179,7 @@ export function AuthPage() {
       setSession(result.access, result.refresh);
       setAuthenticated(true);
       setStep("done");
-      window.setTimeout(() => navigate(searchParams.get("next") || "/"), 700);
+      window.setTimeout(() => navigate(safeNext), 700);
     } catch (verifyError) {
       setError(
         verifyError instanceof Error ? verifyError.message : "Code invalide.",
@@ -185,6 +234,11 @@ export function AuthPage() {
                 </>
               )}
             </h1>
+            {contextReason && step === "phone" && (
+              <p className="auth-context-reason" role="status">
+                {contextReason}
+              </p>
+            )}
             <p className="auth-intro">
               {step === "phone"
                 ? deliveryMethod === "email"
@@ -233,9 +287,45 @@ export function AuthPage() {
                   </button>
                 </div>
                 {authCapabilities && !authCapabilities.default_channel && (
-                  <p role="status" className="auth-error">
-                    Aucun canal de vérification disponible. Contactez le
-                    support.
+                  <p role="alert" className="auth-error">
+                    Aucun canal de vérification (Email ou SMS) n’est disponible
+                    actuellement. Vous pouvez utiliser l’accès invité pour les
+                    tables gratuites ou{" "}
+                    <Link to="/support" className="text-link">
+                      contacter le support
+                    </Link>
+                    .
+                  </p>
+                )}
+                {authCapabilities &&
+                  authCapabilities.default_channel &&
+                  (!authCapabilities.sms.available ||
+                    !authCapabilities.email.available) && (
+                    <p
+                      role="status"
+                      style={{
+                        fontSize: "12px",
+                        color: "var(--muted)",
+                        margin: "0 0 12px",
+                      }}
+                    >
+                      {!authCapabilities.sms.available
+                        ? "La vérification par SMS est actuellement indisponible ; utilisez la vérification par Email."
+                        : "La vérification par Email est actuellement indisponible ; utilisez la vérification par SMS."}
+                    </p>
+                  )}
+                {capabilitiesError && (
+                  <p
+                    role="status"
+                    style={{
+                      fontSize: "12px",
+                      color: "var(--muted)",
+                      margin: "0 0 12px",
+                    }}
+                  >
+                    Impossible de vérifier la disponibilité des canaux à
+                    l’avance. Si l’envoi échoue, essayez l’autre canal ou
+                    l’accès invité.
                   </p>
                 )}
                 {deliveryMethod === "email" && (
@@ -342,17 +432,11 @@ export function AuthPage() {
                       setSession(auth.access, auth.refresh);
                       setGuestMode(auth.user.display_name, auth.wallet.balance);
                       setStep("done");
-                      window.setTimeout(
-                        () => navigate(searchParams.get("next") || "/"),
-                        600,
-                      );
+                      window.setTimeout(() => navigate(safeNext), 600);
                     } catch {
                       setGuestMode("Invité", 10000);
                       setStep("done");
-                      window.setTimeout(
-                        () => navigate(searchParams.get("next") || "/"),
-                        600,
-                      );
+                      window.setTimeout(() => navigate(safeNext), 600);
                     } finally {
                       setLoading(false);
                     }

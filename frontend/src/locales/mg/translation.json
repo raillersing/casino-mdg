@@ -10,6 +10,7 @@
     "home": "Trano",
     "play": "Milalao",
     "games": "Lalao",
+    "myGames": "Latabatro",
     "lobby": "Lobby",
     "navigation": "Fivezivezena",
     "wallet": "Kitapola",
@@ -278,8 +279,8 @@
     "hideHistory": "Afeno ny tantara",
     "actionHistory": "Tantaran’ny main",
     "handActions": "Hetsika {{count}}",
-    "tableConnectionError": "Tsy afaka mifandray amin0027ny latabatra.",
-    "invalidTableResponse": "Valin0027ny latabatra tsy mety.",
+    "tableConnectionError": "Tsy afaka mifandray amin’ny latabatra.",
+    "invalidTableResponse": "Valin’ny latabatra tsy mety.",
     "tableName": "Latabatra Émeraude",
     "connected": "Mifandray",
     "connecting": "Mifandray…",
@@ -316,7 +317,14 @@
     "automaticAction": "Mandeha ho azy",
     "tableClosed": "Tapitra ny lalao noho ny fialana na fahatapahan’ny fifandraisan’ny mpilalao.",
     "recentActions": "Hetsika vao haingana",
-    "turnPassed": "Nafindra ho azy ny anjara"
+    "turnPassed": "Nafindra ho azy ny anjara",
+    "rollDice": "Atoraka ny da",
+    "choosePawn": "Afindra ny pion",
+    "waitingOpponent": "Anjaran’ny mpifanandrina…",
+    "noTiles": "Tsy misy dôminô eny an-tanana",
+    "drawTile": "Misintona ao amin’ny talon",
+    "passDomino": "Mandalo (Bouder)",
+    "backLobby": "Hiverina amin’ny latabatra"
   },
   "testGames": {
     "breadcrumb": "Lalao kisendrasendra",
@@ -598,7 +606,9 @@
     "help": "Vao manomboka? Misafidiana lalao dia fidio ny fanazaran-tena mba hahafantarana azy.",
     "lobbyTitle": "Misafidiana latabatra",
     "availableTables": "Latabatra azo idirana",
-    "open": "Misokatra"
+    "open": "Misokatra",
+    "quickShortcuts": "Famoronana haingana",
+    "createCustom": "Latabatra namboarina"
   },
   "welcome": {
     "title": "Andao hiara-hilalao?",
