@@ -1,14 +1,18 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, FileText, LifeBuoy } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { buildAuthPath, sanitizeNextPath } from "@utils/navigation";
 
 export function TermsPage() {
   const { i18n } = useTranslation();
+  const [searchParams] = useSearchParams();
   const mg = i18n.language.startsWith("mg");
+  const safeNext = sanitizeNextPath(searchParams.get("next"));
+  const backToAuth = buildAuthPath(safeNext);
 
   return (
     <div className="page-stack" style={{ maxWidth: "760px", margin: "0 auto" }}>
-      <Link to="/auth" className="back-link">
+      <Link to={backToAuth} className="back-link">
         <ArrowLeft size={16} aria-hidden="true" />{" "}
         {mg ? "Hiverina any amin’ny fidirana" : "Retour à la connexion"}
       </Link>

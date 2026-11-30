@@ -12,6 +12,11 @@ import {
 import { useGameStore } from "@stores/gameStore";
 import { useTranslation } from "react-i18next";
 import {
+  buildTermsPath,
+  requiresServerSession,
+  sanitizeNextPath,
+} from "@utils/navigation";
+import {
   createGuestToken,
   getAuthMethods,
   requestEmailOtp,
@@ -29,7 +34,10 @@ const GAME_LABELS: Record<string, string> = {
   poker: "Poker Texas Hold’em",
 };
 
-function describeNextAction(nextPath: string): string | null {
+function describeNextAction(
+  nextPath: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string | null {
   try {
     const parsed = new URL(nextPath, "http://local");
     const action = parsed.searchParams.get("action");
@@ -39,24 +47,24 @@ function describeNextAction(nextPath: string): string | null {
     const gameLabel = matchLobby ? GAME_LABELS[matchLobby[1]] : null;
     if (action === "create") {
       return gameLabel
-        ? `Connexion requise pour créer une table de ${gameLabel} et réserver votre siège. Vous reviendrez automatiquement sur le formulaire.`
-        : "Connexion requise pour créer une table et réserver votre siège. Vous y serez redirigé automatiquement.";
+        ? t("authUi.contextCreateGame", { game: gameLabel })
+        : t("authUi.contextCreate");
     }
     if (action === "join-private") {
       return gameLabel
-        ? `Connexion requise pour rejoindre une table privée de ${gameLabel} par code. La fenêtre de saisie s’ouvrira après connexion.`
-        : "Connexion requise pour rejoindre une table privée par code. La fenêtre de saisie s’ouvrira automatiquement.";
+        ? t("authUi.contextJoinPrivateGame", { game: gameLabel })
+        : t("authUi.contextJoinPrivate");
     }
     if (action === "matchmaking") {
       return gameLabel
-        ? `Connexion requise pour rechercher des adversaires de ${gameLabel} et réserver une place en multijoueur.`
-        : "Connexion requise pour lancer la recherche de joueurs en multijoueur.";
+        ? t("authUi.contextMatchmakingGame", { game: gameLabel })
+        : t("authUi.contextMatchmaking");
     }
     if (parsed.pathname.startsWith("/wallet")) {
-      return "Connexion requise pour consulter vos soldes MGA / SIM, vos dépôts et votre historique comptable.";
+      return t("authUi.contextWallet");
     }
     if (parsed.pathname.startsWith("/game/")) {
-      return "Connexion requise pour obtenir votre ticket d’admission et rejoindre la table.";
+      return t("authUi.contextGame");
     }
     return null;
   } catch {
@@ -81,14 +89,15 @@ export function AuthPage() {
   const [devCode, setDevCode] = useState<string>();
   const [smsSent, setSmsSent] = useState<boolean>(false);
   const [error, setError] = useState("");
+  const [guestError, setGuestError] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const rawNext = searchParams.get("next") || "/";
-  const safeNext =
-    rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
-  const contextReason = describeNextAction(safeNext);
+  const safeNext = sanitizeNextPath(searchParams.get("next"));
+  const termsHref = buildTermsPath(safeNext);
+  const needsServerSession = requiresServerSession(safeNext);
+  const contextReason = describeNextAction(safeNext, t);
   const setUser = useGameStore((state) => state.setUser);
   const setAuthenticated = useGameStore((state) => state.setAuthenticated);
   const setSession = useGameStore((state) => state.setSession);
@@ -124,11 +133,10 @@ export function AuthPage() {
   const handleRequest = async () => {
     setLoading(true);
     setError("");
+    setGuestError("");
     try {
       if (authCapabilities && !authCapabilities[deliveryMethod].available) {
-        throw new Error(
-          "Cette méthode de vérification est actuellement indisponible.",
-        );
+        throw new Error(t("authUi.channelUnavailableError"));
       }
       const result =
         deliveryMethod === "email"
@@ -189,6 +197,27 @@ export function AuthPage() {
     }
   };
 
+  const handleGuestAccess = async () => {
+    setLoading(true);
+    setError("");
+    setGuestError("");
+    try {
+      const auth = await createGuestToken("Joueur Invité");
+      setSession(auth.access, auth.refresh);
+      setGuestMode(auth.user.display_name, auth.wallet.balance);
+      setStep("done");
+      window.setTimeout(() => navigate(safeNext), 600);
+    } catch {
+      setGuestError(
+        needsServerSession
+          ? t("authUi.guestServerFailedMultiplayer")
+          : t("authUi.guestServerFailedGeneral"),
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="auth-layout">
       <Link to="/" className="back-link">
@@ -242,19 +271,19 @@ export function AuthPage() {
             <p className="auth-intro">
               {step === "phone"
                 ? deliveryMethod === "email"
-                  ? "Indiquez votre adresse email et votre numéro de téléphone. Un code sera envoyé à votre boîte mail. Le numéro identifie votre compte, mais n'est pas vérifié par email."
-                  : "Indiquez votre numéro de téléphone pour recevoir un code SMS."
+                  ? t("authUi.emailIntro")
+                  : t("authUi.smsIntro")
                 : deliveryMethod === "email"
-                  ? "Un code à six chiffres a été envoyé à votre adresse email."
+                  ? t("authUi.emailCodeSent")
                   : smsSent
-                    ? "Un code à six chiffres a été envoyé par SMS."
-                    : "Vérification en attente pour votre numéro."}
+                    ? t("authUi.smsCodeSent")
+                    : t("authUi.smsCodePending")}
             </p>
             {step === "phone" ? (
               <>
                 <div
                   role="group"
-                  aria-label="Méthode de vérification"
+                  aria-label={t("authUi.methodGroupLabel")}
                   style={{ display: "flex", gap: "10px", marginBottom: "16px" }}
                 >
                   <button
@@ -269,7 +298,7 @@ export function AuthPage() {
                       setError("");
                     }}
                   >
-                    Email
+                    {t("auth.email")}
                   </button>
                   <button
                     type="button"
@@ -288,11 +317,9 @@ export function AuthPage() {
                 </div>
                 {authCapabilities && !authCapabilities.default_channel && (
                   <p role="alert" className="auth-error">
-                    Aucun canal de vérification (Email ou SMS) n’est disponible
-                    actuellement. Vous pouvez utiliser l’accès invité pour les
-                    tables gratuites ou{" "}
+                    {t("authUi.noChannelAvailable")}{" "}
                     <Link to="/support" className="text-link">
-                      contacter le support
+                      {t("authUi.contactSupport")}
                     </Link>
                     .
                   </p>
@@ -310,8 +337,8 @@ export function AuthPage() {
                       }}
                     >
                       {!authCapabilities.sms.available
-                        ? "La vérification par SMS est actuellement indisponible ; utilisez la vérification par Email."
-                        : "La vérification par Email est actuellement indisponible ; utilisez la vérification par SMS."}
+                        ? t("authUi.smsUnavailableHint")
+                        : t("authUi.emailUnavailableHint")}
                     </p>
                   )}
                 {capabilitiesError && (
@@ -323,15 +350,13 @@ export function AuthPage() {
                       margin: "0 0 12px",
                     }}
                   >
-                    Impossible de vérifier la disponibilité des canaux à
-                    l’avance. Si l’envoi échoue, essayez l’autre canal ou
-                    l’accès invité.
+                    {t("authUi.capabilitiesCheckFailed")}
                   </p>
                 )}
                 {deliveryMethod === "email" && (
                   <>
                     <label className="field-label" htmlFor="auth-email">
-                      Adresse email
+                      {t("authUi.emailAddressLabel")}
                     </label>
                     <input
                       id="auth-email"
@@ -344,8 +369,7 @@ export function AuthPage() {
                       required
                     />
                     <p style={{ fontSize: "12px", color: "var(--muted)" }}>
-                      Si votre ancien compte n'a pas encore d'email, associez-en
-                      un depuis votre profil après vous être connecté.
+                      {t("authUi.legacyAccountEmailHint")}
                     </p>
                   </>
                 )}
@@ -372,7 +396,7 @@ export function AuthPage() {
                     display: "block",
                   }}
                 >
-                  Formats acceptés : 034..., 038..., 032..., 037..., 033...
+                  {t("authUi.acceptedPhonesHint")}
                 </span>
                 <button
                   type="button"
@@ -412,7 +436,7 @@ export function AuthPage() {
                       background: "rgba(255,255,255,0.1)",
                     }}
                   />
-                  <span>OU SANS COMPTE</span>
+                  <span>{t("authUi.orWithoutAccount")}</span>
                   <div
                     style={{
                       flex: 1,
@@ -424,28 +448,70 @@ export function AuthPage() {
                 <button
                   type="button"
                   className="button button-outline full"
-                  onClick={async () => {
-                    setLoading(true);
-                    setError("");
-                    try {
-                      const auth = await createGuestToken("Joueur Invité");
-                      setSession(auth.access, auth.refresh);
-                      setGuestMode(auth.user.display_name, auth.wallet.balance);
-                      setStep("done");
-                      window.setTimeout(() => navigate(safeNext), 600);
-                    } catch {
-                      setGuestMode("Invité", 10000);
-                      setStep("done");
-                      window.setTimeout(() => navigate(safeNext), 600);
-                    } finally {
-                      setLoading(false);
-                    }
-                  }}
+                  onClick={() => void handleGuestAccess()}
                   disabled={loading}
                   style={{ fontSize: "0.85rem", padding: "10px 14px" }}
                 >
-                  🎮 Accès Direct Invité (10 000 SIM)
+                  🎮 {t("authUi.guestDirectButton")}
                 </button>
+                {guestError && (
+                  <div
+                    role="alert"
+                    data-testid="auth-guest-error"
+                    style={{
+                      marginTop: "12px",
+                      padding: "12px",
+                      borderRadius: "10px",
+                      background: "rgba(239, 68, 68, 0.12)",
+                      border: "1px solid rgba(239, 68, 68, 0.35)",
+                      display: "grid",
+                      gap: "8px",
+                    }}
+                  >
+                    <p
+                      className="auth-error"
+                      style={{ margin: 0, textAlign: "left" }}
+                    >
+                      {guestError}
+                    </p>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: "8px",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="button button-secondary button-small"
+                        disabled={loading}
+                        onClick={() => void handleGuestAccess()}
+                      >
+                        {t("authUi.guestRetry")}
+                      </button>
+                      {!needsServerSession && (
+                        <button
+                          type="button"
+                          className="button button-outline button-small"
+                          disabled={loading}
+                          onClick={() => {
+                            setGuestMode("Invité", 10000);
+                            navigate(safeNext);
+                          }}
+                        >
+                          {t("authUi.guestContinueLocal")}
+                        </button>
+                      )}
+                    </div>
+                    {!needsServerSession && (
+                      <small
+                        style={{ color: "var(--muted)", fontSize: "11px" }}
+                      >
+                        {t("authUi.guestLocalOnlyHint")}
+                      </small>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <>
@@ -620,7 +686,7 @@ export function AuthPage() {
       </div>
       <p className="auth-footer">
         {t("authUi.termsPrefix", "En continuant, vous acceptez les")}{" "}
-        <Link to="/terms">{t("authUi.terms", "Conditions Générales")}</Link>.
+        <Link to={termsHref}>{t("authUi.terms", "Conditions Générales")}</Link>.
       </p>
     </div>
   );

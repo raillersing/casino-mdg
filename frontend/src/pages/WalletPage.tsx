@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -22,12 +22,44 @@ import {
   type WalletTransaction,
   type WalletTransactionDetail,
 } from "@services/wallet";
-import { getPaymentIntents, type PaymentIntent } from "@services/payments";
+import {
+  getPaymentCapabilities,
+  getPaymentIntents,
+  type PaymentCapabilities,
+  type PaymentIntent,
+} from "@services/payments";
 import { DepositModal } from "@components/wallet/DepositModal";
 import { WithdrawalModal } from "@components/wallet/WithdrawalModal";
 
+type ResolvedPaymentState = "loading" | "sandbox" | "live" | "unavailable";
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
+function resolvePaymentState(
+  loading: boolean,
+  capabilities: PaymentCapabilities | null,
+  failed: boolean,
+): ResolvedPaymentState {
+  if (loading && !capabilities && !failed) return "loading";
+  if (failed || !capabilities) return "unavailable";
+  if (capabilities.mode === "live" && capabilities.live_payments_enabled) {
+    return "live";
+  }
+  if (
+    capabilities.mode === "sandbox" &&
+    capabilities.sandbox_enabled &&
+    !capabilities.live_payments_enabled
+  ) {
+    return "sandbox";
+  }
+  return "unavailable";
+}
+
 export function WalletPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language.startsWith("mg") ? "fr-FR" : "fr-FR";
   const [tab, setTab] = useState<"overview" | "history" | "intents">(
     "overview",
   );
@@ -45,62 +77,212 @@ export function WalletPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
 
+  const [paymentCapabilities, setPaymentCapabilities] =
+    useState<PaymentCapabilities | null>(null);
+  const [paymentCapLoading, setPaymentCapLoading] = useState(true);
+  const [paymentCapError, setPaymentCapError] = useState(false);
+
   const [isDepositOpen, setIsDepositOpen] = useState(false);
   const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
 
   const accessToken = useGameStore((state) => state.accessToken);
   const user = useGameStore((state) => state.user);
 
+  const activeTokenRef = useRef<string | null>(accessToken);
+  activeTokenRef.current = accessToken;
+  const activeCurrencyRef = useRef<string>(currencyFilter);
+  activeCurrencyRef.current = currencyFilter;
+
+  const walletRequestIdRef = useRef(0);
+  const walletAbortRef = useRef<AbortController | null>(null);
+  const confirmedSessionRef = useRef<string | null>(null);
+
+  const detailRequestIdRef = useRef(0);
+  const detailAbortRef = useRef<AbortController | null>(null);
+
+  const capRequestIdRef = useRef(0);
+  const capAbortRef = useRef<AbortController | null>(null);
+
+  const loadPaymentCapabilities = useCallback(() => {
+    capAbortRef.current?.abort();
+    const controller = new AbortController();
+    capAbortRef.current = controller;
+    const requestId = ++capRequestIdRef.current;
+
+    setPaymentCapLoading(true);
+    setPaymentCapError(false);
+
+    getPaymentCapabilities(controller.signal)
+      .then((capabilities) => {
+        if (requestId !== capRequestIdRef.current) return;
+        setPaymentCapabilities(capabilities);
+        setPaymentCapError(false);
+      })
+      .catch((err) => {
+        if (isAbortError(err) || requestId !== capRequestIdRef.current) return;
+        setPaymentCapabilities(null);
+        setPaymentCapError(true);
+      })
+      .finally(() => {
+        if (requestId === capRequestIdRef.current) {
+          setPaymentCapLoading(false);
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    loadPaymentCapabilities();
+    return () => {
+      capAbortRef.current?.abort();
+    };
+  }, [loadPaymentCapabilities]);
+
   const loadWalletData = useCallback(() => {
-    if (!accessToken) {
+    walletAbortRef.current?.abort();
+    detailAbortRef.current?.abort();
+    const requestId = ++walletRequestIdRef.current;
+    const requestToken = accessToken;
+    const requestCurrency = currencyFilter;
+
+    if (!requestToken) {
+      confirmedSessionRef.current = null;
       setBalance(null);
       setTransactions(null);
       setIntents(null);
+      setSelectedTransaction(null);
+      setDetailError("");
+      setDetailLoading(false);
       setError("");
       setIsStale(false);
       setLoading(false);
+      setIsDepositOpen(false);
+      setIsWithdrawalOpen(false);
       return;
     }
+
+    // Never keep data from a previous session visible while loading a new one.
+    if (confirmedSessionRef.current !== requestToken) {
+      confirmedSessionRef.current = null;
+      setBalance(null);
+      setTransactions(null);
+      setIntents(null);
+      setSelectedTransaction(null);
+      setDetailError("");
+      setDetailLoading(false);
+      setIsStale(false);
+      setIsDepositOpen(false);
+      setIsWithdrawalOpen(false);
+    }
+
+    const controller = new AbortController();
+    walletAbortRef.current = controller;
+
     setLoading(true);
     setError("");
+
     Promise.all([
-      getWalletBalance(accessToken),
-      getWalletTransactions(accessToken, currencyFilter || undefined),
-      getPaymentIntents(accessToken),
+      getWalletBalance(requestToken, controller.signal),
+      getWalletTransactions(
+        requestToken,
+        requestCurrency || undefined,
+        controller.signal,
+      ),
+      getPaymentIntents(requestToken, controller.signal),
     ])
       .then(([wallet, history, paymentIntents]) => {
+        if (
+          requestId !== walletRequestIdRef.current ||
+          activeTokenRef.current !== requestToken ||
+          activeCurrencyRef.current !== requestCurrency
+        ) {
+          return;
+        }
+        confirmedSessionRef.current = requestToken;
         setBalance(wallet);
         setTransactions(history.results);
         setIntents(paymentIntents.results);
+        setError("");
         setIsStale(false);
       })
       .catch((requestError) => {
+        if (
+          isAbortError(requestError) ||
+          requestId !== walletRequestIdRef.current ||
+          activeTokenRef.current !== requestToken ||
+          activeCurrencyRef.current !== requestCurrency
+        ) {
+          return;
+        }
+        const hasConfirmedData = confirmedSessionRef.current === requestToken;
         setError(
           requestError instanceof Error
             ? requestError.message
-            : "Impossible de charger le portefeuille.",
+            : t("wallet.loadErrorFallback"),
         );
-        setIsStale((prev) => prev || balance !== null);
+        setIsStale(hasConfirmedData);
+        if (hasConfirmedData) {
+          setIsDepositOpen(false);
+          setIsWithdrawalOpen(false);
+        }
       })
-      .finally(() => setLoading(false));
-  }, [accessToken, currencyFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+      .finally(() => {
+        if (requestId === walletRequestIdRef.current) {
+          setLoading(false);
+        }
+      });
+  }, [accessToken, currencyFilter, t]);
 
   useEffect(() => {
     loadWalletData();
+    return () => {
+      walletAbortRef.current?.abort();
+      detailAbortRef.current?.abort();
+    };
   }, [loadWalletData]);
 
   const openTransaction = async (transaction: WalletTransaction) => {
-    if (!accessToken) return;
+    const requestToken = accessToken;
+    if (!requestToken) return;
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    const detailRequestId = ++detailRequestIdRef.current;
+
     setDetailLoading(true);
     setDetailError("");
     try {
-      setSelectedTransaction(
-        await getWalletTransaction(accessToken, transaction.id),
+      const detail = await getWalletTransaction(
+        requestToken,
+        transaction.id,
+        controller.signal,
       );
-    } catch {
+      if (
+        detailRequestId !== detailRequestIdRef.current ||
+        activeTokenRef.current !== requestToken
+      ) {
+        return;
+      }
+      setSelectedTransaction(detail);
+    } catch (err) {
+      if (
+        isAbortError(err) ||
+        detailRequestId !== detailRequestIdRef.current ||
+        activeTokenRef.current !== requestToken
+      ) {
+        return;
+      }
       setDetailError(t("wallet.detailError"));
     } finally {
-      setDetailLoading(false);
+      if (detailRequestId === detailRequestIdRef.current) {
+        setDetailLoading(false);
+      }
+    }
+  };
+
+  const handleRetryAll = () => {
+    loadWalletData();
+    if (paymentCapError || !paymentCapabilities) {
+      loadPaymentCapabilities();
     }
   };
 
@@ -108,6 +290,17 @@ export function WalletPage() {
   const isInitialLoading = !isVisitor && loading && balance === null;
   const isUnavailable = !isVisitor && Boolean(error) && balance === null;
   const isConfirmed = !isVisitor && balance !== null;
+  const hasFreshBalance = isConfirmed && !isStale && !error && !loading;
+
+  const paymentState = resolvePaymentState(
+    paymentCapLoading,
+    paymentCapabilities,
+    paymentCapError,
+  );
+  const minPaymentAmount = paymentCapabilities?.min_amount ?? 1000;
+  const isSandboxPayment = paymentState === "sandbox";
+  const isLivePayment = paymentState === "live";
+  const paymentActionsAllowed = isSandboxPayment || isLivePayment;
 
   const confirmedMga =
     isConfirmed && typeof balance.mga_balance === "number"
@@ -119,8 +312,25 @@ export function WalletPage() {
       : 0;
   const confirmedSim =
     isConfirmed && typeof balance.balance === "number" ? balance.balance : null;
+
+  const canDeposit = hasFreshBalance && paymentActionsAllowed;
   const canWithdraw =
-    isConfirmed && confirmedMga !== null && confirmedMga >= 1000 && !error;
+    hasFreshBalance &&
+    paymentActionsAllowed &&
+    confirmedMga !== null &&
+    confirmedMga >= minPaymentAmount;
+
+  const depositButtonLabel = isLivePayment
+    ? t("wallet.depositActionLive")
+    : isSandboxPayment
+      ? t("wallet.depositActionSandbox")
+      : t("wallet.depositActionUnavailable");
+
+  const withdrawButtonLabel = isLivePayment
+    ? t("wallet.withdrawActionLive")
+    : isSandboxPayment
+      ? t("wallet.withdrawActionSandbox")
+      : t("wallet.withdrawActionUnavailable");
 
   return (
     <div className="page-stack wallet-page">
@@ -128,15 +338,12 @@ export function WalletPage() {
         <div>
           <span className="eyebrow">{t("wallet.title")}</span>
           <h1>{t("wallet.title")}</h1>
-          <p>
-            Gérez vos jetons d’entraînement (SIM) et votre solde en Ariary (MGA)
-            via Mobile Money.
-          </p>
+          <p>{t("wallet.pageLead")}</p>
         </div>
         <div className="wallet-header-actions">
           {isVisitor ? (
             <Link to="/auth?next=%2Fwallet" className="button button-gold">
-              <LogIn size={17} /> Se connecter pour accéder au portefeuille
+              <LogIn size={17} /> {t("wallet.signInToAccess")}
             </Link>
           ) : (
             <>
@@ -146,15 +353,15 @@ export function WalletPage() {
                 onClick={() => setIsWithdrawalOpen(true)}
                 disabled={!canWithdraw}
               >
-                <ArrowUpRight size={17} /> Retirer mes gains
+                <ArrowUpRight size={17} /> {withdrawButtonLabel}
               </button>
               <button
                 type="button"
                 className="button button-gold"
                 onClick={() => setIsDepositOpen(true)}
-                disabled={isInitialLoading}
+                disabled={!canDeposit}
               >
-                <Smartphone size={17} /> Déposer (Mobile Money)
+                <Smartphone size={17} /> {depositButtonLabel}
               </button>
             </>
           )}
@@ -164,15 +371,11 @@ export function WalletPage() {
       {isVisitor && (
         <section className="payment-card wallet-visitor-banner" role="status">
           <div className="wallet-visitor-copy">
-            <strong>Connexion requise pour consulter vos soldes</strong>
-            <p>
-              Aucun solde n’est chargé en mode visiteur. Connectez-vous pour
-              voir votre solde Ariary (MGA), vos jetons SIM et votre historique
-              comptable.
-            </p>
+            <strong>{t("wallet.visitorTitle")}</strong>
+            <p>{t("wallet.visitorBody")}</p>
           </div>
           <Link to="/auth?next=%2Fwallet" className="button button-gold">
-            <LogIn size={16} /> Se connecter
+            <LogIn size={16} /> {t("wallet.signInButton")}
           </Link>
         </section>
       )}
@@ -184,8 +387,8 @@ export function WalletPage() {
             <div>
               <strong>
                 {isStale
-                  ? "Actualisation impossible — données potentiellement périmées"
-                  : "Données du portefeuille indisponibles"}
+                  ? t("wallet.staleTitle")
+                  : t("wallet.unavailableTitle")}
               </strong>
               <p>{error}</p>
             </div>
@@ -193,10 +396,53 @@ export function WalletPage() {
           <button
             type="button"
             className="button button-secondary button-small"
-            onClick={loadWalletData}
+            onClick={handleRetryAll}
             disabled={loading}
           >
-            <RefreshCw size={15} className={loading ? "spin" : ""} /> Réessayer
+            <RefreshCw size={15} className={loading ? "spin" : ""} />{" "}
+            {t("wallet.retry")}
+          </button>
+        </div>
+      )}
+
+      {paymentState === "sandbox" && (
+        <div
+          className="wallet-stale-notice"
+          role="status"
+          data-testid="wallet-payment-mode-banner"
+          style={{
+            padding: "12px 14px",
+            borderRadius: "10px",
+            background: "rgba(211, 176, 107, 0.12)",
+            border: "1px solid rgba(211, 176, 107, 0.35)",
+            fontSize: "13px",
+          }}
+        >
+          {t("wallet.paymentSandboxBanner")}
+        </div>
+      )}
+
+      {paymentState === "unavailable" && (
+        <div
+          className="wallet-error-banner"
+          role="status"
+          data-testid="wallet-payment-mode-banner"
+        >
+          <div className="wallet-error-copy">
+            <AlertCircle size={18} aria-hidden="true" />
+            <div>
+              <strong>{t("wallet.paymentUnavailableTitle")}</strong>
+              <p>{t("wallet.paymentUnavailableBody")}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={loadPaymentCapabilities}
+            disabled={paymentCapLoading}
+          >
+            <RefreshCw size={15} className={paymentCapLoading ? "spin" : ""} />{" "}
+            {t("wallet.retry")}
           </button>
         </div>
       )}
@@ -205,21 +451,21 @@ export function WalletPage() {
         <section className="wallet-main-section">
           {/* Cartes de soldes */}
           <div className="wallet-balance-grid">
-            {/* Solde Ariary Réel */}
+            {/* Solde Ariary (MGA) */}
             <div
               className="balance-card"
               style={{ border: "1px solid rgba(211, 176, 107, 0.4)" }}
               data-testid="wallet-mga-card"
             >
               <div className="balance-top">
-                <span>Solde Réel (Ariary)</span>
+                <span>{t("wallet.mgaCardTitle")}</span>
                 <Smartphone size={18} color="var(--gold)" />
               </div>
               <strong style={{ color: "var(--gold)" }}>
                 {isInitialLoading ? (
                   <span className="wallet-loading-inline">
                     <Loader2 className="spin" size={24} />
-                    <small>Chargement…</small>
+                    <small>{t("wallet.loadingShort")}</small>
                   </span>
                 ) : isVisitor || isUnavailable || confirmedMga === null ? (
                   <>
@@ -227,23 +473,27 @@ export function WalletPage() {
                   </>
                 ) : (
                   <>
-                    {confirmedMga.toLocaleString("fr-FR")} <small>Ar</small>
+                    {confirmedMga.toLocaleString(locale)} <small>Ar</small>
                   </>
                 )}
               </strong>
               <div className="balance-footer">
                 <span>
                   {isVisitor
-                    ? "Connectez-vous pour voir votre solde"
+                    ? t("wallet.visitorMgaHint")
                     : isInitialLoading
-                      ? "Chargement du solde en cours…"
+                      ? t("wallet.loadingBalance")
                       : isUnavailable || confirmedMga === null
-                        ? "Solde indisponible"
-                        : confirmedMgaHeld > 0
-                          ? `Engagé sur table : ${confirmedMgaHeld.toLocaleString("fr-FR")} Ar`
-                          : confirmedMga === 0
-                            ? "Solde confirmé à 0 Ar"
-                            : "Solde disponible"}
+                        ? t("wallet.balanceUnavailable")
+                        : isStale
+                          ? t("wallet.balanceStaleHint")
+                          : confirmedMgaHeld > 0
+                            ? t("wallet.heldOnTable", {
+                                amount: confirmedMgaHeld.toLocaleString(locale),
+                              })
+                            : confirmedMga === 0
+                              ? t("wallet.confirmedZeroMga")
+                              : t("wallet.available")}
                 </span>
                 <span className="balance-up" style={{ color: "var(--gold)" }}>
                   MGA
@@ -254,14 +504,14 @@ export function WalletPage() {
             {/* Solde Simulation */}
             <div className="balance-card" data-testid="wallet-sim-card">
               <div className="balance-top">
-                <span>Jetons Simulation</span>
+                <span>{t("wallet.simCardTitle")}</span>
                 <WalletCards size={18} />
               </div>
               <strong>
                 {isInitialLoading ? (
                   <span className="wallet-loading-inline">
                     <Loader2 className="spin" size={24} />
-                    <small>Chargement…</small>
+                    <small>{t("wallet.loadingShort")}</small>
                   </span>
                 ) : isVisitor || isUnavailable || confirmedSim === null ? (
                   <>
@@ -269,28 +519,30 @@ export function WalletPage() {
                   </>
                 ) : (
                   <>
-                    {confirmedSim.toLocaleString("fr-FR")} <small>SIM</small>
+                    {confirmedSim.toLocaleString(locale)} <small>SIM</small>
                   </>
                 )}
               </strong>
               <div className="balance-footer">
                 <span>
                   {isVisitor
-                    ? "Connectez-vous pour voir vos jetons"
+                    ? t("wallet.visitorSimHint")
                     : isInitialLoading
-                      ? "Chargement en cours…"
+                      ? t("wallet.loadingSim")
                       : isUnavailable || confirmedSim === null
-                        ? "Solde indisponible"
-                        : confirmedSim === 0
-                          ? "Solde confirmé à 0 SIM"
-                          : "Mode entraînement"}
+                        ? t("wallet.balanceUnavailable")
+                        : isStale
+                          ? t("wallet.balanceStaleHint")
+                          : confirmedSim === 0
+                            ? t("wallet.confirmedZeroSim")
+                            : t("wallet.trainingMode")}
                 </span>
                 <span className="balance-up">SIM</span>
               </div>
             </div>
           </div>
 
-          <div className="wallet-tabs" aria-label="Sections du portefeuille">
+          <div className="wallet-tabs" aria-label={t("wallet.tabsLabel")}>
             <button
               type="button"
               aria-pressed={tab === "overview"}
@@ -305,7 +557,7 @@ export function WalletPage() {
               className={tab === "history" ? "active" : ""}
               onClick={() => setTab("history")}
             >
-              Historique Grand Livre
+              {t("wallet.tabHistory")}
               {transactions !== null && !isUnavailable
                 ? ` (${transactions.length})`
                 : ""}
@@ -316,7 +568,7 @@ export function WalletPage() {
               className={tab === "intents" ? "active" : ""}
               onClick={() => setTab("intents")}
             >
-              Transactions Mobile Money
+              {t("wallet.tabIntents")}
               {intents !== null && !isUnavailable ? ` (${intents.length})` : ""}
             </button>
           </div>
@@ -325,15 +577,17 @@ export function WalletPage() {
             <>
               <div className="section-heading compact">
                 <div>
-                  <span className="eyebrow">Opérateurs partenaires</span>
-                  <h2>Paiements mobiles à Madagascar</h2>
+                  <span className="eyebrow">
+                    {t("wallet.operatorsEyebrow")}
+                  </span>
+                  <h2>{t("wallet.operatorsTitle")}</h2>
                 </div>
               </div>
               <div className="deposit-grid">
                 <button
                   type="button"
                   className="wallet-info-tile"
-                  disabled={isVisitor}
+                  disabled={!canDeposit}
                   onClick={() => setIsDepositOpen(true)}
                 >
                   <strong style={{ color: "#E5A800" }}>MVola</strong>
@@ -342,7 +596,7 @@ export function WalletPage() {
                 <button
                   type="button"
                   className="wallet-info-tile"
-                  disabled={isVisitor}
+                  disabled={!canDeposit}
                   onClick={() => setIsDepositOpen(true)}
                 >
                   <strong style={{ color: "#FF7900" }}>Orange Money</strong>
@@ -351,7 +605,7 @@ export function WalletPage() {
                 <button
                   type="button"
                   className="wallet-info-tile"
-                  disabled={isVisitor}
+                  disabled={!canDeposit}
                   onClick={() => setIsDepositOpen(true)}
                 >
                   <strong style={{ color: "#E60000" }}>Airtel Money</strong>
@@ -359,22 +613,25 @@ export function WalletPage() {
                 </button>
               </div>
               <div className="wallet-conditions-card">
-                <h3>Conditions de dépôt et de retrait</h3>
+                <h3>{t("wallet.conditionsTitle")}</h3>
                 <ul>
                   <li>
-                    <strong>Dépôt :</strong> compte connecté requis, à partir de
-                    1 000 Ar via MVola, Orange Money ou Airtel Money.
+                    {isLivePayment
+                      ? t("wallet.conditionDepositLive", {
+                          min: minPaymentAmount.toLocaleString(locale),
+                        })
+                      : isSandboxPayment
+                        ? t("wallet.conditionDepositSandbox", {
+                            min: minPaymentAmount.toLocaleString(locale),
+                          })
+                        : t("wallet.conditionDepositUnavailable")}
                   </li>
                   <li>
-                    <strong>Retrait :</strong> possible dès 1 000 Ar de solde
-                    MGA disponible (hors fonds actuellement engagés sur une
-                    table de Poker).
+                    {t("wallet.conditionWithdraw", {
+                      min: minPaymentAmount.toLocaleString(locale),
+                    })}
                   </li>
-                  <li>
-                    <strong>Tables hors Poker :</strong> le minimum affiché
-                    vérifie votre solde disponible sans débiter votre
-                    portefeuille.
-                  </li>
+                  <li>{t("wallet.conditionNonPoker")}</li>
                 </ul>
               </div>
             </>
@@ -389,7 +646,7 @@ export function WalletPage() {
                   onClick={() => setCurrencyFilter("")}
                   disabled={isVisitor}
                 >
-                  Toutes devises
+                  {t("wallet.filterAllCurrencies")}
                 </button>
                 <button
                   type="button"
@@ -397,7 +654,7 @@ export function WalletPage() {
                   onClick={() => setCurrencyFilter("MGA")}
                   disabled={isVisitor}
                 >
-                  Ariary (MGA)
+                  {t("wallet.filterMga")}
                 </button>
                 <button
                   type="button"
@@ -405,28 +662,34 @@ export function WalletPage() {
                   onClick={() => setCurrencyFilter("SIM")}
                   disabled={isVisitor}
                 >
-                  Simulation (SIM)
+                  {t("wallet.filterSim")}
                 </button>
               </div>
+
+              {isStale && (
+                <p className="secure-note" role="status">
+                  {t("wallet.historyStaleNotice")}
+                </p>
+              )}
 
               <div className="activity-card">
                 {isVisitor ? (
                   <div className="empty-wallet">
-                    Connectez-vous pour consulter votre historique comptable.
+                    {t("wallet.historyVisitor")}
                   </div>
                 ) : isInitialLoading ? (
                   <div className="empty-wallet">
-                    Chargement de l’historique…
+                    {t("wallet.historyLoading")}
                   </div>
                 ) : isUnavailable || transactions === null ? (
                   <div className="empty-wallet">
-                    Historique indisponible.{" "}
+                    {t("wallet.historyUnavailable")}{" "}
                     <button
                       type="button"
                       className="text-link"
-                      onClick={loadWalletData}
+                      onClick={handleRetryAll}
                     >
-                      Réessayer
+                      {t("wallet.retry")}
                     </button>
                   </div>
                 ) : transactions.length > 0 ? (
@@ -434,6 +697,7 @@ export function WalletPage() {
                     <ActivityRow
                       key={item.id}
                       transaction={item}
+                      locale={locale}
                       onClick={() => void openTransaction(item)}
                     />
                   ))
@@ -450,6 +714,7 @@ export function WalletPage() {
               {selectedTransaction && (
                 <TransactionDetail
                   detail={selectedTransaction}
+                  locale={locale}
                   onClose={() => setSelectedTransaction(null)}
                   t={t}
                 />
@@ -460,22 +725,18 @@ export function WalletPage() {
           {tab === "intents" && (
             <div className="activity-card">
               {isVisitor ? (
-                <div className="empty-wallet">
-                  Connectez-vous pour consulter vos demandes Mobile Money.
-                </div>
+                <div className="empty-wallet">{t("wallet.intentsVisitor")}</div>
               ) : isInitialLoading ? (
-                <div className="empty-wallet">
-                  Chargement des transactions Mobile Money…
-                </div>
+                <div className="empty-wallet">{t("wallet.intentsLoading")}</div>
               ) : isUnavailable || intents === null ? (
                 <div className="empty-wallet">
-                  Transactions Mobile Money indisponibles.{" "}
+                  {t("wallet.intentsUnavailable")}{" "}
                   <button
                     type="button"
                     className="text-link"
-                    onClick={loadWalletData}
+                    onClick={handleRetryAll}
                   >
-                    Réessayer
+                    {t("wallet.retry")}
                   </button>
                 </div>
               ) : intents.length > 0 ? (
@@ -503,9 +764,9 @@ export function WalletPage() {
                         style={{ display: "block", color: "var(--muted)" }}
                       >
                         {item.phone_number ? `${item.phone_number} · ` : ""}
-                        {new Date(item.created_at).toLocaleString("fr-FR")}
+                        {new Date(item.created_at).toLocaleString(locale)}
                         {item.provider_reference
-                          ? ` · Réf : ${item.provider_reference}`
+                          ? ` · ${t("wallet.refPrefix")} ${item.provider_reference}`
                           : ""}
                       </small>
                     </div>
@@ -516,7 +777,7 @@ export function WalletPage() {
                         }
                       >
                         {item.direction === "deposit" ? "+" : "−"}{" "}
-                        {item.amount.toLocaleString("fr-FR")} {item.currency}
+                        {item.amount.toLocaleString(locale)} {item.currency}
                       </b>
                       <span
                         style={{
@@ -538,23 +799,43 @@ export function WalletPage() {
                   </div>
                 ))
               ) : (
-                <div className="empty-wallet">
-                  Aucune transaction Mobile Money enregistrée.
-                </div>
+                <div className="empty-wallet">{t("wallet.intentsEmpty")}</div>
               )}
             </div>
           )}
         </section>
 
         <aside className="wallet-aside">
-          <div className="payment-card">
+          <div className="payment-card" data-testid="wallet-payment-card">
             <span className="eyebrow gold">
-              <Zap size={13} /> Mobile Money Réel
+              <Zap size={13} />{" "}
+              {paymentState === "loading"
+                ? t("wallet.paymentCheckingEyebrow")
+                : paymentState === "live"
+                  ? t("wallet.paymentLiveEyebrow")
+                  : paymentState === "sandbox"
+                    ? t("wallet.paymentSandboxEyebrow")
+                    : t("wallet.paymentUnavailableEyebrow")}
             </span>
-            <h3>Opérations instantanées</h3>
+            <h3>
+              {paymentState === "loading"
+                ? t("wallet.paymentCheckingTitle")
+                : paymentState === "live"
+                  ? t("wallet.paymentLiveTitle")
+                  : paymentState === "sandbox"
+                    ? t("wallet.paymentSandboxTitle")
+                    : t("wallet.paymentUnavailableTitle")}
+            </h3>
             <p>
-              Rechargez votre compte de jeu dès 1 000 Ar et retirez vos gains
-              disponibles sur votre numéro Telma, Orange ou Airtel.
+              {paymentState === "loading"
+                ? t("wallet.paymentCheckingBody")
+                : paymentState === "live"
+                  ? t("wallet.paymentLiveBody", {
+                      min: minPaymentAmount.toLocaleString(locale),
+                    })
+                  : paymentState === "sandbox"
+                    ? t("wallet.paymentSandboxBody")
+                    : t("wallet.paymentUnavailableBody")}
             </p>
             <div className="payment-methods">
               <span>MVola</span>
@@ -567,52 +848,67 @@ export function WalletPage() {
                 className="button button-gold full"
                 style={{ marginTop: "12px" }}
               >
-                <LogIn size={16} /> Se connecter pour déposer
+                <LogIn size={16} /> {t("wallet.signInToDeposit")}
               </Link>
             ) : (
               <button
                 type="button"
                 className="button button-gold full"
                 onClick={() => setIsDepositOpen(true)}
-                disabled={isInitialLoading}
+                disabled={!canDeposit}
                 style={{ marginTop: "12px" }}
               >
-                <Smartphone size={16} /> Effectuer un dépôt
+                <Smartphone size={16} />{" "}
+                {isLivePayment
+                  ? t("wallet.depositAsideLive")
+                  : isSandboxPayment
+                    ? t("wallet.depositAsideSandbox")
+                    : t("wallet.depositActionUnavailable")}
               </button>
             )}
-            {isConfirmed && confirmedMga !== null && confirmedMga < 1000 && (
+            {isStale && (
               <p className="wallet-withdraw-hint">
-                Retrait disponible dès 1 000 Ar de solde MGA confirmé.
+                {t("wallet.withdrawHintStale")}
               </p>
             )}
+            {!isStale &&
+              isConfirmed &&
+              confirmedMga !== null &&
+              confirmedMga < minPaymentAmount &&
+              paymentActionsAllowed && (
+                <p className="wallet-withdraw-hint">
+                  {t("wallet.withdrawHintMin", {
+                    min: minPaymentAmount.toLocaleString(locale),
+                  })}
+                </p>
+              )}
           </div>
           <div className="secure-note">
             <WalletCards size={18} />
             <div>
-              <strong>Grand livre audité & sécurisé</strong>
-              <span>
-                Toutes les écritures comptables respectent le principe de partie
-                double.
-              </span>
+              <strong>{t("wallet.ledgerTitle")}</strong>
+              <span>{t("wallet.ledgerBody")}</span>
             </div>
           </div>
         </aside>
       </div>
 
       <DepositModal
-        isOpen={isDepositOpen}
+        isOpen={isDepositOpen && canDeposit}
         onClose={() => setIsDepositOpen(false)}
         token={accessToken}
         defaultPhone={user?.phone}
+        sandboxMode={!isLivePayment}
         onDepositSuccess={loadWalletData}
       />
 
       <WithdrawalModal
-        isOpen={isWithdrawalOpen}
+        isOpen={isWithdrawalOpen && canWithdraw}
         onClose={() => setIsWithdrawalOpen(false)}
         token={accessToken}
         availableBalance={confirmedMga ?? 0}
         defaultPhone={user?.phone}
+        sandboxMode={!isLivePayment}
         onWithdrawalSuccess={loadWalletData}
       />
     </div>
@@ -621,9 +917,11 @@ export function WalletPage() {
 
 function ActivityRow({
   transaction,
+  locale,
   onClick,
 }: {
   transaction: WalletTransaction;
+  locale: string;
   onClick: () => void;
 }) {
   const positive = transaction.direction === "credit";
@@ -634,12 +932,10 @@ function ActivityRow({
       </span>
       <span style={{ minWidth: 0 }}>
         <strong>{transaction.description || transaction.type}</strong>
-        <small>
-          {new Date(transaction.created_at).toLocaleString("fr-FR")}
-        </small>
+        <small>{new Date(transaction.created_at).toLocaleString(locale)}</small>
       </span>
       <b className={positive ? "positive-text" : ""}>
-        {positive ? "+" : "−"} {transaction.amount.toLocaleString("fr-FR")}{" "}
+        {positive ? "+" : "−"} {transaction.amount.toLocaleString(locale)}{" "}
         {transaction.currency}
       </b>
     </button>
@@ -648,10 +944,12 @@ function ActivityRow({
 
 function TransactionDetail({
   detail,
+  locale,
   onClose,
   t,
 }: {
   detail: WalletTransactionDetail;
+  locale: string;
   onClose: () => void;
   t: (key: string, options?: Record<string, unknown>) => string;
 }) {
@@ -670,7 +968,7 @@ function TransactionDetail({
       </div>
       <p>
         {detail.description || detail.type} ·{" "}
-        {detail.amount.toLocaleString("fr-FR")} {detail.currency}
+        {detail.amount.toLocaleString(locale)} {detail.currency}
       </p>
       <p className="secure-note">
         {t("wallet.transactionCode")}: {detail.transaction_code}
@@ -681,8 +979,8 @@ function TransactionDetail({
           <span>{t("wallet.account", { type: entry.account_type })}</span>
           <span>{entry.entry_type}</span>
           <b>
-            {entry.amount.toLocaleString("fr-FR")} · {t("wallet.balanceAfter")}:{" "}
-            {entry.balance_after.toLocaleString("fr-FR")}
+            {entry.amount.toLocaleString(locale)} · {t("wallet.balanceAfter")}:{" "}
+            {entry.balance_after.toLocaleString(locale)}
           </b>
         </div>
       ))}

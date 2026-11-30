@@ -396,10 +396,20 @@ export function LobbyPage() {
           setTableLoadError("");
           setTablesStale(false);
         }
-      } catch {
+      } catch (err) {
         // Preserve the last known list on transient mobile network errors,
         // and clearly signal that the displayed list may be stale.
-        if (mounted) setTablesStale(true);
+        if (mounted) {
+          if (hasLoadedTablesRef.current) {
+            setTablesStale(true);
+          } else {
+            setTableLoadError(
+              err instanceof Error
+                ? err.message
+                : "Impossible de charger les tables.",
+            );
+          }
+        }
       } finally {
         inFlight = false;
       }
@@ -955,7 +965,13 @@ export function LobbyPage() {
                     ? mg
                       ? "Tsy azo alaina ny latabatra"
                       : "Disponibilité indisponible"
-                    : `${shown.length} ${mg ? "latabatra misokatra" : "table(s) ouverte(s)"}${tablesStale ? (mg ? " · mety ho lany andro" : " · données peut-être périmées") : ""}`}
+                    : tablesStale
+                      ? shown.length === 0
+                        ? mg
+                          ? "Tsy azo nohavaozina · mety ho lany andro"
+                          : "Actualisation impossible · disponibilité incertaine"
+                        : `${shown.length} ${mg ? "latabatra · mety ho lany andro" : "table(s) · données peut-être périmées"}`
+                      : `${shown.length} ${mg ? "latabatra misokatra" : "table(s) ouverte(s)"}`}
               </p>
             </div>
           </div>
@@ -1400,7 +1416,7 @@ export function LobbyPage() {
                 <span className="lobby-cat-count">
                   {tab.key === "tournaments"
                     ? tab.count
-                    : hasLoadedTables && !tableLoadError
+                    : hasLoadedTables && !tableLoadError && !tablesStale
                       ? tab.count
                       : "—"}
                 </span>
@@ -1490,10 +1506,20 @@ export function LobbyPage() {
             {filter !== "tournaments" && (
               <span style={{ fontSize: "12px", color: "var(--muted)" }}>
                 {loading && !hasLoadedTables
-                  ? "Chargement…"
+                  ? mg
+                    ? "Mampakatra…"
+                    : "Chargement…"
                   : tableLoadError && !hasLoadedTables
-                    ? "Indisponible"
-                    : `${shown.length} table(s) ouverte(s)`}
+                    ? mg
+                      ? "Tsy azo alaina"
+                      : "Indisponible"
+                    : tablesStale
+                      ? shown.length === 0
+                        ? mg
+                          ? "Tsy azo nohavaozina (mety ho lany andro)"
+                          : "Actualisation impossible (périmé)"
+                        : `${shown.length} ${mg ? "latabatra · mety ho lany andro" : "table(s) · périmé"}`
+                      : `${shown.length} ${mg ? "latabatra misokatra" : "table(s) ouverte(s)"}`}
               </span>
             )}
           </div>
@@ -1552,21 +1578,32 @@ export function LobbyPage() {
                 ? mg
                   ? "Tsy azo alaina"
                   : "Indisponible"
-                : `${shown.length} ${shown.length === 1 ? "table" : "tables"}`}
+                : tablesStale
+                  ? shown.length === 0
+                    ? mg
+                      ? "Tsy azo nohavaozina"
+                      : "Actualisation impossible"
+                    : `${shown.length} ${shown.length === 1 ? "table" : "tables"} · ${mg ? "mety ho lany andro" : "périmé"}`
+                  : `${shown.length} ${shown.length === 1 ? "table" : "tables"}`}
           </span>
         </div>
       )}
-      {tablesStale && shown.length > 0 && filter !== "tournaments" && (
-        <div className="lobby-stale-banner" role="status">
+      {tablesStale && filter !== "tournaments" && (
+        <div className="lobby-stale-banner" role="alert">
           <span>
-            {mg
-              ? "Tsy azo nohavaozina ny lisitra — mety ho lany andro ireto latabatra ireto."
-              : "Actualisation impossible — cette liste de tables peut être périmée."}
+            {shown.length === 0
+              ? mg
+                ? "Tsy azo nohavaozina — foana ny lisitra farany fantatra ary mety ho lany andro."
+                : "Actualisation impossible — la dernière liste connue était vide et peut être périmée."
+              : mg
+                ? "Tsy azo nohavaozina ny lisitra — mety ho lany andro ireto latabatra ireto."
+                : "Actualisation impossible — cette liste de tables peut être périmée."}
           </span>
           <button
             type="button"
             className="button button-secondary button-small"
             onClick={refreshData}
+            disabled={loading}
           >
             <RotateCw size={14} className={loading ? "spin" : ""} />{" "}
             {mg ? "Andramo indray" : "Réessayer"}
@@ -1939,7 +1976,8 @@ export function LobbyPage() {
       ) : shown.length === 0 ? (
         <LobbyEmptyState
           gameName={isGameLobby ? selectedGameMeta?.label : undefined}
-          failed={Boolean(tableLoadError)}
+          failed={Boolean(tableLoadError) && !hasLoadedTables}
+          stale={tablesStale}
           filtered={Boolean(
             query.trim() || stakeFilter !== "all" || seatFilter !== "all",
           )}
