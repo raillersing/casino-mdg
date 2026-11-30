@@ -110,3 +110,68 @@ Avant la mise en production finale, conduire 3 à 5 sessions de 10 minutes sur *
 - **Texte juridique officiel pour `/terms`** : la page `/terms` ne retourne plus 404, mais affiche explicitement qu’elle attend la publication des Conditions Générales d’Utilisation validées par le responsable légal du club.
 - **Validation des traductions malagasy ajoutées** : relecture humaine conseillée des 10 libellés ajoutés (notamment `Latabatro` pour « Mes parties » et les textes de la page `/terms`).
 - **Fusion et déploiement** : cette branche (`fix/ux-ergonomics-multiplayer-2026-11-29`) n’a pas été fusionnée dans `master` ni déployée.
+
+---
+
+## 6. Suivi — Corrections des écarts révélés par l’audit indépendant (2026-11-30)
+
+- **Commit audité** : `875f84ac025fa1d30c4cfdbfc16c484ef57410be`
+- **Commit des correctifs code/tests/harnais** : `4eda01fe95e075535966a3d5478d84ea1b435e70` (branche `fix/ux-ergonomics-multiplayer-2026-11-29`)
+
+### 6.1 Constats vérifiés sur `875f84a`
+
+| Priorité / Écart audité | Statut vérifié sur `875f84a` | Cause racine constatée |
+| --- | --- | --- |
+| **P1 — Concurrence requêtes portefeuille** (filtre MGA retardé écrasant SIM, session A retardée écrasant session B, closure `isStale`) | **Reproduit** | `WalletPage.tsx` n’annulait ni ne versionnait ses requêtes (`fetch` sans `AbortSignal` ni identifiant de requête), ne réinitialisait pas les données lors d’un changement de session, et capturait `balance` initial (`null`) dans `setIsStale((prev) => prev || balance !== null)` via `eslint-disable-line`. |
+| **P2 — Présentation honnête du mode paiement** | **Reproduit** | `backend/apps/payments/views.py` impose `sandbox = True` (HTTP 503 sinon) sans exposer d’endpoint de capacités, tandis que `WalletPage.tsx`, `DepositModal.tsx` et `WithdrawalModal.tsx` affichaient « Mobile Money Réel », « Dépôt instantané » et « Push USSD envoyé ». |
+| **P3 — Liste de tables périmée après liste vide** | **Reproduit** | `LobbyPage.tsx` conditionnait `.lobby-stale-banner` à `shown.length > 0`, laissait afficher `0 tables` dans l’en-tête lorsque `tablesStale` était actif, et n’indiquait pas l’état périmé dans `LobbyEmptyState.tsx` lors d’un échec d’actualisation en arrière-plan. |
+| **P4 — Perte de contexte `next` via `/terms`** | **Reproduit** | `AuthPage.tsx` liait vers `/terms` sans `?next=...` et `TermsPage.tsx` renvoyait vers `/auth` sans propager `next`. |
+| **P5 — Textes ajoutés restés en français en malagasy** | **Reproduit** | Les nouveaux messages de `WalletPage.tsx`, `AuthPage.tsx` (`describeNextAction`, canaux indisponibles), `DepositModal.tsx` et `WithdrawalModal.tsx` étaient codés en dur en français dans le JSX. |
+| **P6 — Faux succès invité lors d’une erreur API (503)** | **Reproduit** | Le bloc `catch` de `createGuestToken()` dans `AuthPage.tsx` appelait `setGuestMode("Invité", 10000); setStep("done"); navigate(safeNext);`, redirigeant même vers un parcours multijoueur protégé sans jeton serveur. |
+| **Test combiné Belote/Rami/Poker expiré sur « Piocher »** | **Non reproduit comme bug d’interface** (cause identifiée : timeout test 30 s sous charge CPU) | Le test enchaînait 3 `page.goto` complets dans un même test (budget 30 s par défaut) ; une fois séparé en 3 tests indépendants (Belote, Rami, Poker à 360 px, clics réels sans `force: true`), les 3 passent sur Vite dev et sur le build de production, et le clic réel « Piocher » passe aussi sur la pile réelle Go + Django. |
+
+### 6.2 Correctifs et fichiers modifiés
+
+- **Priorité 1 (concurrence portefeuille)** :
+  - `frontend/src/services/wallet.ts` & `frontend/src/services/payments.ts` : ajout de `signal?: AbortSignal` sur les appels de lecture.
+  - `frontend/src/pages/WalletPage.tsx` : ajout de `AbortController`, versionnage (`walletRequestIdRef`, `detailRequestIdRef`, `capRequestIdRef`), association stricte à `(accessToken, currencyFilter)`, purge immédiate lors d’un changement ou d’une fin de session, suivi de session confirmée via `confirmedSessionRef` (corrigeant définitivement `isStale`), blocage et fermeture des modales dépôt/retrait lorsque le solde est périmé, en erreur ou non confirmé.
+- **Priorité 2 (mode paiement honnête)** :
+  - `backend/apps/payments/views.py`, `backend/apps/payments/urls.py`, `backend/apps/payments/test_sandbox_gate.py` : nouvel endpoint public read-only `GET /api/v1/payments/capabilities/` attestant côté serveur `mode: "sandbox"`, `live_payments_enabled: false`, `sandbox_enabled: true`, `providers`, `min_amount: 1000`, `currency: "MGA"` (sans modifier ni contourner la barrière sandbox).
+  - `frontend/src/pages/WalletPage.tsx`, `frontend/src/components/wallet/DepositModal.tsx`, `frontend/src/components/wallet/WithdrawalModal.tsx` : affichage aligné sur les capacités serveur (`sandbox` avec bannière explicite de simulation sans débit réel ni Push USSD réel ; `unavailable` ou échec réseau des capacités avec désactivation par sécurité + « Réessayer » ; `live` uniquement si attesté par le serveur).
+- **Priorité 3 (liste de tables périmée)** :
+  - `frontend/src/pages/LobbyPage.tsx` & `frontend/src/components/game/LobbyEmptyState.tsx` : affichage de `.lobby-stale-banner` + bouton « Réessayer » même après une liste vide, suppression de l’affichage actuel « 0 tables » / « Aucune table disponible pour le moment » lorsqu’une actualisation échoue (`stale={tablesStale}`), distinction propre entre échec initial et données périmées, rétablissement complet au retour du service.
+- **Priorité 4 (aller-retour `/auth` ↔ `/terms`)** :
+  - `frontend/src/utils/navigation.ts` & `frontend/src/utils/navigation.test.ts` : validation sûre `sanitizeNextPath` (chemins internes uniquement, rejet des URL externes/relatives `//`, `https://`, `javascript:`), helpers `buildAuthPath`, `buildTermsPath`, `requiresServerSession`.
+  - `frontend/src/pages/AuthPage.tsx` & `frontend/src/pages/TermsPage.tsx` : conservation sécurisée de `?next=...` dans les deux sens (code privé, création, matchmaking, portefeuille) sans inventer de texte juridique.
+- **Priorité 5 (français et malagasy)** :
+  - `frontend/src/locales/fr/translation.json` & `frontend/src/locales/mg/translation.json` : ajout des clés `wallet.*` (92 clés) et `authUi.*` (31 clés) couvrant portefeuille, paiements sandbox/indisponible/live, erreurs, états périmés, messages contextuels de connexion et gestion d’échec invité.
+  - **Traductions malagasy ajoutées nécessitant une relecture humaine (non encore relues par un locuteur natif)** : l’ensemble des nouvelles clés `wallet.pageLead` → `wallet.withdrawModalSubmitLive` et `authUi.contextCreateGame` → `authUi.guestLocalOnlyHint` dans `frontend/src/locales/mg/translation.json`, les libellés d’état périmé ajoutés dans `LobbyEmptyState.tsx` et `LobbyPage.tsx`, ainsi que `TermsPage.tsx`.
+- **Priorité 6 (échec d’accès invité)** :
+  - `frontend/src/pages/AuthPage.tsx` : en cas d’échec de `POST /api/v1/auth/guest/` (ex. 503), aucun basculement vers `setStep("done")` ni `setGuestMode` automatique ; affichage d’une alerte explicite avec conservation de `?next=...` et bouton « Réessayer l’accès invité » ; option explicite « Continuer en visiteur local (sans multijoueur) » proposée uniquement lorsque `requiresServerSession(safeNext)` est faux (`/` ou `/games`).
+- **Harnais reproductible de recette réelle** :
+  - `scripts/real-e2e/run_isolated_e2e.sh`, `scripts/real-e2e/prod_proxy.mjs`, `scripts/real-e2e/run_real_multiplayer_e2e.mjs` (secrets éphémères générés à l’exécution, nettoyage automatique `trap cleanup EXIT`, zéro secret/jeton/donnée personnelle dans le dépôt).
+  - Résultats non sensibles archivés dans `docs/real-e2e-results-latest.json` (commit exact `4eda01fe95e075535966a3d5478d84ea1b435e70`).
+
+### 6.3 Vérifications exécutées après corrections
+
+| Catégorie | Commande / environnement | Résultat |
+| --- | --- | --- |
+| **CI locale — Formatage & lint backend** | `black --check`, `isort --check-only`, `flake8 --max-line-length=100` sur `backend/apps/payments/{views,urls,test_sandbox_gate}.py` | **PASS** (0 erreur) |
+| **CI locale — Formatage & lint frontend** | `npx prettier --check "src/**/*.{ts,tsx,css}"` + `npm run lint` (`eslint --max-warnings 0`) | **PASS** (0 erreur, 0 avertissement) |
+| **Build production frontend** | `cd frontend && npm run build` (`tsc && vite build`) | **PASS** (6,39 s) |
+| **Tests unitaires frontend** | `cd frontend && npm run test` (Vitest) | **PASS** — 11 fichiers, **40/40** (dont 4 tests `navigation.test.ts`) |
+| **Tests backend concernés** | `cd backend && .venv/bin/pytest apps/payments/ apps/games/test_finance.py apps/games/test_tables.py apps/games/test_five_game_acceptance_contracts.py -q` | **PASS** — **52 passés** (+ 10 sous-tests), dont **13/13** sur `apps/payments/` |
+| **Playwright simulé — suite ciblée (Vite dev)** | `npx playwright test tests/e2e/ux-ergonomics-audit-fixes.spec.ts --workers=2` | **PASS** — **23/23** (dont Belote, Rami « Piocher », Poker en clics réels à 360 px et tous les tests P1 à P6) |
+| **Playwright simulé — suite complète (build prod `vite preview`)** | `npx playwright test --workers=2 --timeout=60000` | **PASS** — **81/81** en 2,7 min (58 existants + 23 nouveaux) |
+| **Playwright multi-sessions réel (zéro mock)** | `bash scripts/real-e2e/run_isolated_e2e.sh` sur commit exact `4eda01f` (PostgreSQL 15 + Redis 7 + Django + moteur Go + `frontend/dist`) | **PASS** — **7/7** scénarios archivés dans `docs/real-e2e-results-latest.json` (incluant `GET /api/v1/payments/capabilities/` réel + portefeuille sandbox + Ludo 2p + Domino 2p privé 0 battement WS sur 4 s + Belote 4p + Rami 2p + Domino 5 000 Ar sans débit + Poker 5K/50K/10K conservation MGA `200 000 → 200 000`) |
+| **CI distante GitHub Actions** | Branche locale non poussée | **Non exécutée** (aucun push effectué conformément aux consignes) |
+
+### 6.4 Limites restantes et blocages éventuels
+
+- **Paiements Mobile Money réels** : volontairement désactivés côté backend (mode sandbox obligatoire) ; aucun paiement réel n’a été testé ni débloqué.
+- **Appareils physiques & réseaux mobiles réels (3G/4G)** : non testés (tests effectués sous Chromium émulé).
+- **Parties complètes jusqu’au score final** : les tests réels multi-sessions valident la création, l’accès public/privé, la stabilité WebSocket, les premiers coups synchronisés, la recharge Poker, le rechargement de page et la sortie avec conservation des fonds, mais ne jouent pas une partie entière jusqu’à la victoire finale sur chacun des 5 jeux.
+- **Recette humaine & relecture linguistique** : les tests utilisateurs réels et la relecture humaine des nouvelles traductions malagasy restent à réaliser.
+- **Texte juridique `/terms`** : toujours en attente du texte officiel validé par le responsable compétent.
+- **Tests Go `-race`** : l’image `golang:1.26.11-alpine` (musl) utilisée pour les tests moteur Go n’active pas `-race` ; les tests Go ont été validés sans `-race` et aucune modification du moteur Go n’a été effectuée dans cette branche.
+

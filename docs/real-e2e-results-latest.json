@@ -1,0 +1,121 @@
+{
+  "date": "2026-11-30T07:16:07.827Z",
+  "commit": "4eda01fe95e075535966a3d5478d84ea1b435e70",
+  "environment": "isolated-docker-postgres15-redis7-django-go-engine-prod-dist",
+  "scenarios": [
+    {
+      "game": "platform",
+      "sessions": 1,
+      "scenario": "Server table capabilities (5 games) and sandbox-only payment capabilities",
+      "status": "PASS",
+      "metrics": {
+        "games": [
+          "belote",
+          "poker",
+          "ludo",
+          "domino",
+          "rami"
+        ],
+        "paymentMode": "sandbox",
+        "livePaymentsEnabled": false
+      }
+    },
+    {
+      "game": "ludo",
+      "sessions": 2,
+      "scenario": "Ludo 2p public: mobile 390px real click, single stable WS, reload recovery, 409 on full table",
+      "status": "PASS",
+      "metrics": {
+        "s1Ws": {
+          "opens": 1,
+          "closes": 0
+        },
+        "s2WsAfterReload": {
+          "opens": 2,
+          "closes": 0
+        },
+        "fullTableRefusedStatus": 409
+      }
+    },
+    {
+      "game": "domino",
+      "sessions": 2,
+      "scenario": "Domino 2p private: private-code modal, invalid code refusal, 0 WS flapping over 4s, real play_tile",
+      "status": "PASS",
+      "metrics": {
+        "invalidCodeStatus": 400,
+        "s1Ws": {
+          "opens": 1,
+          "closes": 0
+        },
+        "s2Ws": {
+          "opens": 1,
+          "closes": 0
+        },
+        "boardElementsSeenByOpponent": 4
+      }
+    },
+    {
+      "game": "belote",
+      "sessions": 4,
+      "scenario": "Belote 4p: waits at 1-3 players, starts bidding at 4th player, real Prendre click syncs",
+      "status": "PASS",
+      "metrics": {
+        "startedOnlyAt4Players": true,
+        "wsOpens": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "wsCloses": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "game": "rami",
+      "sessions": 2,
+      "scenario": "Rami 2p: starts at 2 players, real mobile 390px Piocher click",
+      "status": "PASS",
+      "metrics": {
+        "s1Ws": {
+          "opens": 1,
+          "closes": 0
+        },
+        "s2Ws": {
+          "opens": 1,
+          "closes": 0
+        }
+      }
+    },
+    {
+      "game": "domino",
+      "sessions": 2,
+      "scenario": "Non-Poker (Domino 5 000 Ar): checks MGA threshold without debit and refuses insufficient balance",
+      "status": "PASS",
+      "metrics": {
+        "creatorBalanceUnchanged": true,
+        "joinerBalanceUnchanged": true,
+        "lowBalanceRefusedStatus": 409
+      }
+    },
+    {
+      "game": "poker",
+      "sessions": 2,
+      "scenario": "Poker 5 000 Ar min: 50 000 Ar buy-in (no cap), 409 below min, 10 000 Ar mid-hand top-up, MGA conserved on leave",
+      "status": "PASS",
+      "metrics": {
+        "belowMinRefusedStatus": 409,
+        "buyInReserved": 50000,
+        "topUpReserved": 10000,
+        "totalMgaBefore": 200000,
+        "totalMgaAfter": 200000,
+        "conserved": true
+      }
+    }
+  ]
+}
