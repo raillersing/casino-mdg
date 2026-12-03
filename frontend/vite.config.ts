@@ -60,7 +60,7 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/react-router')) return 'react-vendor'
           if (id.includes('node_modules/i18next') || id.includes('node_modules/react-i18next')) return 'i18n'
-          if (id.includes('node_modules/zustand') || id.includes('node_modules/axios') || id.includes('node_modules/socket.io-client')) return 'utils'
+          if (id.includes('node_modules/zustand') || id.includes('node_modules/axios')) return 'utils'
         },
       },
     },

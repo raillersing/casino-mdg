@@ -1,35 +1,27 @@
-## Description
+## Objectif et périmètre
+Issue / lot : 
+SHA de base : 
+Comportement attendu et cas d'échec :
 
-Décrivez brièvement les changements apportés.
+## Changements et risques
+API / UI / données / sécurité / dépendances / migrations :
+Hors périmètre :
 
-## Type de changement
+## Validation (indiquer commande, résultat, ou justification si non exécutée)
+- [ ] Diff relu, changements cohérents, aucune donnée sensible.
+- [ ] Formatage et lint des composants concernés (`scripts/check-local.sh`).
+- [ ] Tests unitaires et régressions existantes adaptés au même changement.
+- [ ] Tests d'intégration / E2E et cas d'erreur pertinents.
+- [ ] Dépendances et lockfiles cohérents, audits conservés.
+- [ ] Documentation et variables d'environnement mises à jour si nécessaires.
+- [ ] Dix contrôles CI verts pour le SHA courant avant fusion.
 
-- [ ] 🐛 Bug fix
-- [ ] ✨ Nouvelle feature
-- [ ] 🔧 Refactoring
-- [ ] 📚 Documentation
-- [ ] ⚡ Performance
-- [ ] 🔒 Sécurité
+Commandes / résultats / liens CI :
 
-## Checklist
+## Mise en production
+- [ ] Pas de déploiement prévu dans cette PR, ou procédure de livraison documentée.
+- [ ] Si applicable : migrations, sauvegardes, préflight, smoke, récupération.
+- [ ] Aucun changement IROOA / secrets / volumes ni activation d'argent réel non autorisés.
 
-- [ ] Les tests passent (`pytest` pour backend, `go test` pour game engine, `vitest` pour frontend)
-- [ ] Le code est formaté (`black`, `gofmt`, `prettier`)
-- [ ] Les types sont corrects (TypeScript, mypy)
-- [ ] La documentation est mise à jour si nécessaire
-- [ ] Les variables d'environnement sont documentées
-- [ ] Aucune donnée sensible n'est commitée
-
-## Tests
-
-- [ ] Tests unitaires ajoutés/mis à jour
-- [ ] Tests d'intégration ajoutés/mis à jour
-- [ ] Tests manuels effectués
-
-## Screenshots (si UI)
-
-Ajoutez des screenshots si des changements UI sont présents.
-
-## Notes
-
-Toute information supplémentaire pour les reviewers.
+## Capture UI / limites / décisions
+Indiquer explicitement ce qui n'a pas été vérifié et les suites nécessaires.

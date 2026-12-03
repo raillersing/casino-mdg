@@ -2,10 +2,16 @@ name: CI/CD Pipeline
 
 on:
   workflow_dispatch:
+  # Feature branches are validated through pull requests, not duplicate push runs.
   push:
-    branches: [master, main, develop, feature/*, feat/**, fix/**]
+    branches: [master, main, develop]
   pull_request:
     branches: [master, main, develop, feature/*, feat/**, fix/**]
+
+# Cancel obsolete PR revisions, but never interrupt integration-branch checks.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PYTHON_VERSION: "3.12"
@@ -196,14 +202,7 @@ jobs:
       
       - name: Run Prettier
         working-directory: frontend
-        run: |
-          if ! npx prettier --check "src/**/*.{ts,tsx,css}"; then
-            # Print the formatting diff to make CI issues reproducible.
-            for file in src/pages/AuthPage.tsx src/pages/ProfilePage.tsx src/services/auth.ts src/components/backoffice/AuthChannelsPanel.tsx src/services/backofficeAuth.ts src/components/backoffice/PlayerDirectoryPanel.tsx src/components/backoffice/SimCashierPanel.tsx src/services/backofficePlayersSim.ts src/components/backoffice/OperationsReportsPanel.tsx src/services/backofficeReports.ts src/pages/BackofficePage.tsx src/components/backoffice/LiveCommandCenter.tsx src/components/backoffice/MgaFinancePanel.tsx src/services/backofficeMga.ts; do
-              npx prettier "$file" | diff -u "$file" - || true
-            done
-            exit 1
-          fi
+        run: bash ../scripts/check-local.sh prettier
 
   frontend-build:
     name: Frontend Build
@@ -324,6 +323,15 @@ jobs:
 
       - name: Validate Compose configuration
         run: docker compose config --quiet
+
+      - name: Validate production Compose configuration
+        run: docker compose --env-file .env.production.example -f docker-compose.prod.yml config --quiet
+
+      - name: Check production operator script syntax
+        run: bash -n scripts/production-common.sh && for script in scripts/production-*.sh; do bash -n "$script"; done
+
+      - name: Test tunnel-only production ingress
+        run: bash scripts/test-production-ingress.sh
 
       - name: Validate isolated staging Compose configuration
         run: docker compose --env-file .env.staging.example -f docker-compose.staging.yml config --quiet

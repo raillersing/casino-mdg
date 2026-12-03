@@ -80,9 +80,9 @@ test("unavailable live activity does not show a false zero", async ({
   await page.goto("/");
   // The redesigned home intentionally does not display unverified activity.
   await expect(page.locator(".live-activity-totals")).toHaveCount(0);
-  const playLink = page.getByRole("link", { name: "Jouer en ligne" });
-  await expect(playLink).toBeVisible();
-  await expect(playLink).toHaveAttribute("href", "/games?intent=matchmaking");
+  const playButton = page.getByRole("button", { name: "Jouer maintenant" });
+  await expect(playButton).toBeVisible();
+  await expect(playButton).toBeEnabled();
 });
 
 test("table creation exposes only server-supported game settings", async ({
