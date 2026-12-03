@@ -1,7 +1,7 @@
 """SIM-only financial read model and segregated dual-control grant workflow."""
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.response import Response
@@ -42,6 +42,37 @@ def serialize_grant(grant):
     }
 
 
+def sim_transaction_integrity():
+    """Inspect completed SIM transactions without modifying any ledger row."""
+    transactions = (
+        WalletTransaction.objects.filter(currency_code="SIM", status="completed")
+        .order_by()
+        .annotate(
+            debit_count=Count("entries", filter=Q(entries__entry_type="debit")),
+            credit_count=Count("entries", filter=Q(entries__entry_type="credit")),
+            debit_total=Sum(
+                "entries__amount", filter=Q(entries__entry_type="debit"), default=0
+            ),
+            credit_total=Sum(
+                "entries__amount", filter=Q(entries__entry_type="credit"), default=0
+            ),
+            foreign_entries=Count(
+                "entries", filter=~Q(entries__account__currency_code="SIM")
+            ),
+        )
+    )
+    missing_side = Q(debit_count=0) | Q(credit_count=0)
+    unequal_totals = ~Q(debit_total=F("credit_total"))
+    wrong_currency = Q(foreign_entries__gt=0)
+    return transactions.aggregate(
+        checked=Count("pk"),
+        missing_side=Count("pk", filter=missing_side),
+        unequal_totals=Count("pk", filter=unequal_totals),
+        wrong_currency=Count("pk", filter=wrong_currency),
+        anomalous=Count("pk", filter=missing_side | unequal_totals | wrong_currency),
+    )
+
+
 class SimCashierSummaryView(APIView):
     permission_classes = [BackofficeCapabilityPermission]
     capability_by_method = {"GET": "sim.summary"}
@@ -74,6 +105,7 @@ class SimCashierSummaryView(APIView):
                 "entries_debit_sim": debit,
                 "entries_credit_sim": credit,
                 "ledger_entries_balanced": debit == credit,
+                "transaction_integrity": sim_transaction_integrity(),
                 "pending_adjustments": BalanceAdjustmentRequest.objects.filter(
                     status="pending"
                 ).count(),

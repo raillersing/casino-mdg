@@ -50,6 +50,13 @@ export type SimCashierSummary = {
   entries_debit_sim: number;
   entries_credit_sim: number;
   ledger_entries_balanced: boolean;
+  transaction_integrity?: {
+    checked: number;
+    missing_side: number;
+    unequal_totals: number;
+    wrong_currency: number;
+    anomalous: number;
+  };
   pending_adjustments: number;
   money_mode: "simulation_only";
   generated_at: string;

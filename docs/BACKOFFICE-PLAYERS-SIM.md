@@ -59,3 +59,15 @@
 
 Documentation Django sur `select_for_update` :
 https://docs.djangoproject.com/en/5.2/ref/models/querysets/#select-for-update
+
+## Contrôle d'intégrité par transaction SIM
+
+Le résumé de caisse expose `transaction_integrity` pour toutes les transactions
+SIM terminées : nombre contrôlé, absence d'un côté débit/crédit, totaux opposés
+inégaux, écritures dans une autre devise et nombre distinct de transactions
+présentant au moins une anomalie. Les catégories peuvent se chevaucher.
+Les transactions MGA et non terminées sont exclues du périmètre ; aucune
+valeur MGA ni identité n'est retournée par ce contrôle agrégé.
+Ce contrôle en lecture seule ne prouve pas la concordance des soldes avec
+les écritures successives ou des snapshots historiques. Aucune correction
+automatique de solde ni activation d'argent réel n'est introduite.
