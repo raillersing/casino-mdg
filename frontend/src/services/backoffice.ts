@@ -528,6 +528,18 @@ export function updatePilotActionStatus(
   });
 }
 
+export type PlayJourneyTelemetry = {
+  source: "client_telemetry";
+  unit: "events";
+  events: Record<string, number>;
+  by_game: Array<{
+    game_type: string;
+    label: string;
+    events: Record<string, number>;
+  }>;
+  unattributed_events: Record<string, number>;
+};
+
 export function getProductEventSummary(token: string) {
   return fetch("/api/v1/analytics/summary/", {
     headers: { Authorization: `Bearer ${token}` },
@@ -543,6 +555,7 @@ export function getProductEventSummary(token: string) {
       unique_actors: number;
       unique_sessions: number;
       funnel: Record<string, number>;
+      play_journey?: PlayJourneyTelemetry;
       errors_per_completed_game: number | null;
       reconnections_succeeded: number;
       heartbeat_latency_ms: {

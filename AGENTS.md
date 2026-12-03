@@ -4,6 +4,15 @@ These instructions apply to the whole repository. Read [CONTRIBUTING.md](CONTRIB
 [docs/ENGINEERING-WORKFLOW.md](docs/ENGINEERING-WORKFLOW.md) and the relevant
 component code and tests before editing.
 
+## Standing operator authorization
+
+As explicitly directed on 2026-12-04, continue approved Kajitik repository
+implementation across sessions without requesting repeated intermediate approval.
+Create branches, commits, pull requests and fixes, and merge qualified changes
+within available permissions. Continue independent work while CI is pending.
+This does not waive required checks, repository permissions or the separate
+deployment authorization below. Re-read current state at every resumption.
+
 ## Non-negotiable workflow
 
 - Start from current `master` or the explicitly assigned active PR branch. Check

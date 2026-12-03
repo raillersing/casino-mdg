@@ -13,7 +13,7 @@ class PlayJourneyTelemetryTests(TestCase):
     def setUp(self):
         self.client = APIClient()
 
-    def _event(self, event_name, source="lobby"):
+    def _event(self, event_name, source="lobby", game_type="belote"):
         return self.client.post(
             "/api/v1/analytics/events/",
             {
@@ -21,7 +21,7 @@ class PlayJourneyTelemetryTests(TestCase):
                 "event_name": event_name,
                 "anonymous_id": "journey-anon",
                 "session_id": "journey-session",
-                "game_type": "belote",
+                "game_type": game_type,
                 "metadata": {"source": source},
             },
             format="json",
@@ -80,3 +80,31 @@ class PlayJourneyTelemetryTests(TestCase):
         self.assertEqual(journey["events"]["table_join_failed"], 1)
         self.assertEqual(journey["events"]["engine_state_received"], 1)
         self.assertNotIn("conversion_rate", journey)
+        rows = {row["game_type"]: row for row in journey["by_game"]}
+        self.assertEqual(set(rows), {"poker", "belote", "rami", "ludo", "domino"})
+        self.assertEqual(rows["belote"]["events"]["game_selected"], 2)
+        self.assertEqual(rows["poker"]["events"]["game_selected"], 0)
+
+    def test_unknown_game_labels_are_counted_without_echoing_client_input(self):
+        for game in ("ludo", "poker", "", "private-client-label"):
+            self.assertEqual(
+                self._event("game_selected", game_type=game).status_code, 202
+            )
+        staff = User.objects.create_user(
+            email="journey-split@mdg.local",
+            phone="+261340009982",
+            display_name="Journey Admin",
+            is_staff=True,
+        )
+        self.client.force_authenticate(staff)
+        response = self.client.get("/api/v1/analytics/summary/")
+        self.assertEqual(response.status_code, 200)
+        journey = response.data["play_journey"]
+        self.assertEqual(journey["unattributed_events"]["game_selected"], 2)
+        for name, total in journey["events"].items():
+            self.assertEqual(
+                sum(row["events"][name] for row in journey["by_game"])
+                + journey["unattributed_events"][name],
+                total,
+            )
+        self.assertNotContains(response, "private-client-label")
