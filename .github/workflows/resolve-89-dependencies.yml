@@ -18,17 +18,18 @@ jobs:
         working-directory: frontend
         run: |
           set -euo pipefail
-          if git grep -n -Ei 'socket[.]io(-client)?|engine[.]io-client' -- . ':!package.json' ':!package-lock.json'; then
-            echo "Socket.IO usage found: preserve and override ws"
-            npm pkg set 'overrides.engine.io-client.ws=8.23.0'
-          else
-            echo "No Socket.IO references found in tracked frontend files: remove unused dependency"
-            npm pkg delete dependencies.socket.io-client
+          # The only reference found by the first probe was a Vite manual chunk rule.
+          # Recheck all tracked frontend files, excluding that rule and manifests.
+          if git grep -n -Ei 'socket[.]io(-client)?|engine[.]io-client' -- . ':!package.json' ':!package-lock.json' ':!vite.config.ts'; then
+            echo "Unexpected reference: stop and review"
+            exit 1
           fi
+          node -e "const fs=require('fs');const p='vite.config.ts';const s=fs.readFileSync(p,'utf8');const marker=\" || id.includes('node_modules/socket.io-client')\";if(s.split(marker).length!==2)throw Error('Unexpected Vite config');fs.writeFileSync(p,s.replace(marker,''))"
+          npm pkg delete dependencies.socket.io-client
           npm pkg set 'dependencies.react-router-dom=7.18.5'
           npm install --package-lock-only --ignore-scripts
           echo 'LOCK_DIFF_BEGIN'
-          git diff -- package.json package-lock.json
+          git diff -- package.json package-lock.json vite.config.ts
           echo 'LOCK_DIFF_END'
       - name: Verify lockfile installation and runtime audit
         working-directory: frontend
