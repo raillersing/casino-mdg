@@ -1,14 +1,14 @@
 """Audited, least-privilege matchmaking diagnostics and stale-only recovery."""
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.games.matchmaking import QUEUE_TTL
-from apps.games.models import MatchmakingTicket
+from apps.games.models import GameTable, MatchmakingTicket
 
 from .rbac import BackofficeCapabilityPermission
 from .services import record_audit
@@ -39,6 +39,51 @@ class MatchmakingDiagnosticsView(APIView):
         by_game = list(
             fresh.values("game_type").annotate(count=Count("pk")).order_by("game_type")
         )
+        # One grouped query; these are persisted statuses, not live sessions.
+        status_rows = {
+            row["game_type"]: row
+            for row in MatchmakingTicket.objects.values("game_type").annotate(
+                queued_fresh=Count(
+                    "pk", filter=Q(status="queued", updated_at__gte=stale_cutoff)
+                ),
+                queued_stale=Count(
+                    "pk", filter=Q(status="queued", updated_at__lt=stale_cutoff)
+                ),
+                matched_open=Count(
+                    "pk", filter=Q(status="matched", matched_table__status="open")
+                ),
+                matched_running=Count(
+                    "pk", filter=Q(status="matched", matched_table__status="running")
+                ),
+                matched_finished=Count(
+                    "pk", filter=Q(status="matched", matched_table__status="finished")
+                ),
+                matched_without_table=Count(
+                    "pk", filter=Q(status="matched", matched_table__isnull=True)
+                ),
+                cancelled=Count("pk", filter=Q(status="cancelled")),
+            )
+        }
+        status_fields = (
+            "queued_fresh",
+            "queued_stale",
+            "matched_open",
+            "matched_running",
+            "matched_finished",
+            "matched_without_table",
+            "cancelled",
+        )
+        tickets_by_game = [
+            {
+                "game_type": game,
+                "label": label,
+                **{
+                    field: status_rows.get(game, {}).get(field, 0)
+                    for field in status_fields
+                },
+            }
+            for game, label in GameTable.GAME_TYPES
+        ]
         sample = list(stale.order_by("updated_at")[:limit])
         return Response(
             {
@@ -50,6 +95,8 @@ class MatchmakingDiagnosticsView(APIView):
                 "queued_stale": stale.count(),
                 "matched_without_table": broken.count(),
                 "fresh_queued_by_game": by_game,
+                "ticket_status_scope": "all_persisted_tickets",
+                "ticket_status_by_game": tickets_by_game,
                 "stale_sample": [
                     {
                         "ticket_id": str(ticket.pk),

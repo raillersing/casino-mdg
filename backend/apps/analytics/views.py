@@ -113,8 +113,7 @@ PLAY_JOURNEY_EVENTS = (
 def play_journey_by_game(events):
     # Never expose arbitrary client-supplied game labels or identifiers.
     by_game = {
-        game: dict.fromkeys(PLAY_JOURNEY_EVENTS, 0)
-        for game, _ in GameTable.GAME_TYPES
+        game: dict.fromkeys(PLAY_JOURNEY_EVENTS, 0) for game, _ in GameTable.GAME_TYPES
     }
     unattributed = dict.fromkeys(PLAY_JOURNEY_EVENTS, 0)
     for row in (
@@ -222,8 +221,7 @@ class ProductEventSummaryView(APIView):
                     "source": "client_telemetry",
                     "unit": "events",
                     "events": {
-                        name: counts.get(name, 0)
-                        for name in PLAY_JOURNEY_EVENTS
+                        name: counts.get(name, 0) for name in PLAY_JOURNEY_EVENTS
                     },
                     **play_journey_by_game(events),
                 },
