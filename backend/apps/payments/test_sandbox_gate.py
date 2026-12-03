@@ -110,3 +110,34 @@ class PaymentSandboxGateTests(TestCase):
         self.assertFalse(LedgerAccount.objects.exists())
         intent.refresh_from_db()
         self.assertEqual(intent.status, "processing")
+
+    @override_settings(
+        DEBUG=False,
+        PAYMENT_SANDBOX_WEBHOOKS_ENABLED=False,
+        PAYMENT_WEBHOOK_SECRET="test-secret-with-appropriate-length-123456",
+    )
+    def test_capabilities_report_sandbox_only_mode_publicly(self):
+        response = APIClient().get("/api/v1/payments/capabilities/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["mode"], "sandbox")
+        self.assertIs(response.data["live_payments_enabled"], False)
+        self.assertIs(response.data["sandbox_enabled"], True)
+        self.assertIs(response.data["sandbox_webhooks_enabled"], False)
+        self.assertEqual(response.data["min_amount"], 1000)
+        self.assertEqual(response.data["currency"], "MGA")
+        self.assertEqual(
+            [p["id"] for p in response.data["providers"]],
+            ["mvola", "orange", "airtel"],
+        )
+
+    @override_settings(
+        DEBUG=False,
+        PAYMENT_SANDBOX_WEBHOOKS_ENABLED=True,
+        PAYMENT_WEBHOOK_SECRET="test-secret-with-appropriate-length-123456",
+    )
+    def test_capabilities_reflect_sandbox_webhooks_opt_in(self):
+        response = APIClient().get("/api/v1/payments/capabilities/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["mode"], "sandbox")
+        self.assertIs(response.data["live_payments_enabled"], False)
+        self.assertIs(response.data["sandbox_webhooks_enabled"], True)

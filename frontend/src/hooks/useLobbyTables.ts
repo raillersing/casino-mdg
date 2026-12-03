@@ -14,6 +14,8 @@ type Snapshot = {
   tables: GameTable[];
   loading: boolean;
   error: string;
+  hasLoaded: boolean;
+  stale: boolean;
 };
 
 const POLL_MS = 15000;
@@ -26,7 +28,14 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
     [filter, accessToken],
   );
   const empty = useMemo<Snapshot>(
-    () => ({ scope, tables: [], loading: enabled, error: "" }),
+    () => ({
+      scope,
+      tables: [],
+      loading: enabled,
+      error: "",
+      hasLoaded: false,
+      stale: false,
+    }),
     [scope, enabled],
   );
   const [snapshot, setSnapshot] = useState(empty);
@@ -48,15 +57,15 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
         scope.active &&
         scope.revision === revision &&
         !controller.signal.aborted;
-      const update = (change: Partial<Snapshot>) =>
-        setSnapshot((previous) =>
-          valid()
-            ? {
-                ...(previous.scope === scope ? previous : empty),
-                ...change,
-              }
-            : previous,
-        );
+      const update = (
+        change: Partial<Snapshot> | ((previous: Snapshot) => Partial<Snapshot>),
+      ) =>
+        setSnapshot((previous) => {
+          if (!valid()) return previous;
+          const base = previous.scope === scope ? previous : empty;
+          const next = typeof change === "function" ? change(base) : change;
+          return { ...base, ...next };
+        });
 
       if (foreground) update({ loading: true, error: "" });
       try {
@@ -65,17 +74,27 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
           scope.accessToken || undefined,
           controller.signal,
         );
-        update({ tables: payload.results, error: "", loading: false });
+        update({
+          tables: payload.results,
+          error: "",
+          loading: false,
+          hasLoaded: true,
+          stale: false,
+        });
       } catch (reason) {
-        // A background outage must not erase the last successful snapshot.
+        // A background outage must not erase the last successful snapshot,
+        // but must honestly flag previously loaded data as stale.
         if (foreground) {
-          update({
+          update((base) => ({
             error:
               reason instanceof Error
                 ? reason.message
                 : "Chargement impossible.",
             loading: false,
-          });
+            stale: base.stale || base.hasLoaded,
+          }));
+        } else {
+          update((base) => (base.hasLoaded ? { stale: true } : {}));
         }
       } finally {
         if (scope.request === controller) scope.request = null;
@@ -133,6 +152,8 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
     tables: current.tables,
     loading: current.loading,
     tableLoadError: current.error,
+    hasLoadedTables: current.hasLoaded,
+    tablesStale: current.stale,
     refresh,
     updateTable,
   };

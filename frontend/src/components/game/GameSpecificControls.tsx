@@ -194,6 +194,7 @@ export function GameSpecificControls({
       >
         {canRoll && (
           <button
+            type="button"
             className="action-bet"
             disabled={!enabled}
             onClick={() => {
@@ -206,32 +207,26 @@ export function GameSpecificControls({
               fontSize: "1rem",
             }}
           >
-            🎲 {t("game.rollDice") || "Lancer le Dé"}
+            🎲 {t("game.rollDice")}
           </button>
         )}
         {canMove && validMoves.length > 0 && (
-          <div
-            style={{
-              display: "flex",
-              gap: "8px",
-              alignItems: "center",
-              flexWrap: "wrap",
-            }}
-          >
+          <div className="controls-primary-group">
             <span className="muted" style={{ fontWeight: 600 }}>
-              Dé: {lastRoll} — {t("game.choosePawn") || "Déplacer le pion"} :
+              Dé: {lastRoll} — {t("game.choosePawn")} :
             </span>
             {validMoves.map((pawnId) => {
               const pawn = myPawns.find((p) => p.id === pawnId);
               const pState =
                 pawn?.state === "base"
-                  ? "Yard"
+                  ? "Base"
                   : pawn?.state === "home_path"
-                    ? "Coulloir"
-                    : `Pos ${pawn?.position ?? 0}`;
+                    ? "Couloir"
+                    : `Case ${pawn?.position ?? 0}`;
               return (
                 <button
                   key={pawnId}
+                  type="button"
                   className="action-check"
                   disabled={!enabled}
                   onClick={() => {
@@ -246,9 +241,7 @@ export function GameSpecificControls({
           </div>
         )}
         {!canRoll && !canMove && (
-          <span className="muted">
-            {t("game.waitingOpponent") || "Tour de l'adversaire..."}
-          </span>
+          <span className="muted">{t("game.waitingOpponent")}</span>
         )}
       </div>
     );
@@ -278,7 +271,8 @@ export function GameSpecificControls({
       );
     };
 
-    const hasPlayable = dominoHand.some(canPlayTile);
+    const playableTiles = dominoHand.filter(canPlayTile);
+    const hasPlayable = playableTiles.length > 0;
 
     return (
       <div
@@ -290,21 +284,18 @@ export function GameSpecificControls({
           alignItems: "center",
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            gap: "6px",
-            flexWrap: "wrap",
-            justifyContent: "center",
-          }}
-        >
-          {dominoHand.length > 0 ? (
-            dominoHand.map((t, idx) => {
-              const playable = canPlayTile(t);
+        {!enabled ? (
+          <span className="muted">{t("game.waitingOpponent")}</span>
+        ) : dominoHand.length === 0 ? (
+          <span className="muted">{t("game.noTiles")}</span>
+        ) : hasPlayable ? (
+          <div className="controls-primary-group">
+            <span className="controls-strip-label">{t("game.play")} :</span>
+            {playableTiles.map((tile, idx) => {
               const matchesLeft =
-                boardEmpty || t.left === leftEnd || t.right === leftEnd;
+                boardEmpty || tile.left === leftEnd || tile.right === leftEnd;
               const matchesRight =
-                boardEmpty || t.left === rightEnd || t.right === rightEnd;
+                boardEmpty || tile.left === rightEnd || tile.right === rightEnd;
               const matchesBoth =
                 !boardEmpty &&
                 matchesLeft &&
@@ -312,153 +303,173 @@ export function GameSpecificControls({
                 leftEnd !== rightEnd;
 
               return (
-                <div key={idx} style={{ display: "flex", gap: "2px" }}>
+                <div
+                  key={`${tile.left}-${tile.right}-${idx}`}
+                  style={{ display: "flex", gap: "4px" }}
+                >
                   {matchesBoth ? (
                     <>
                       <button
+                        type="button"
                         className="action-check"
                         disabled={!enabled}
                         onClick={() => {
                           onSound("card_played");
-                          onAction("play_tile", { tile: t, side: "left" });
+                          onAction("play_tile", { tile, side: "left" });
                         }}
                         style={{ padding: "8px 10px", fontSize: "0.85rem" }}
                       >
-                        ◀ [{t.left}|{t.right}]
+                        ◀ [{tile.left}|{tile.right}]
                       </button>
                       <button
+                        type="button"
                         className="action-check"
                         disabled={!enabled}
                         onClick={() => {
                           onSound("card_played");
-                          onAction("play_tile", { tile: t, side: "right" });
+                          onAction("play_tile", { tile, side: "right" });
                         }}
                         style={{ padding: "8px 10px", fontSize: "0.85rem" }}
                       >
-                        [{t.left}|{t.right}] ▶
+                        [{tile.left}|{tile.right}] ▶
                       </button>
                     </>
                   ) : (
                     <button
+                      type="button"
                       className="action-check"
-                      disabled={!enabled || !playable}
+                      disabled={!enabled}
                       onClick={() => {
                         onSound("card_played");
                         const side = matchesLeft ? "left" : "right";
-                        onAction("play_tile", { tile: t, side });
+                        onAction("play_tile", { tile, side });
                       }}
                       style={{
                         padding: "8px 12px",
                         fontWeight: "bold",
-                        opacity: playable ? 1 : 0.45,
-                        border: playable
-                          ? "1px solid #10b981"
-                          : "1px solid #4b5563",
+                        border: "1px solid #10b981",
                       }}
                     >
-                      [{t.left} | {t.right}]
+                      [{tile.left} | {tile.right}]
                     </button>
                   )}
                 </div>
               );
-            })
-          ) : (
-            <span className="muted">
-              {t("game.noTiles") || "Aucun domino en main"}
-            </span>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
-          {boneyardCount > 0 && !hasPlayable && (
-            <button
-              className="action-bet"
-              disabled={!enabled}
-              onClick={() => {
-                onSound("draw");
-                onAction("draw_tile");
-              }}
-            >
-              📥 {t("game.drawTile") || "Piocher dans le Talon"} (
-              {boneyardCount})
-            </button>
-          )}
-          {boneyardCount === 0 && !hasPlayable && (
-            <button
-              className="action-fold"
-              disabled={!enabled}
-              onClick={() => {
-                onSound("pass");
-                onAction("pass");
-              }}
-            >
-              ⛔ {t("game.passDomino") || "Passer (Bouder)"}
-            </button>
-          )}
-        </div>
+            })}
+          </div>
+        ) : (
+          <div className="controls-primary-group">
+            {boneyardCount > 0 ? (
+              <button
+                type="button"
+                className="action-bet"
+                disabled={!enabled}
+                onClick={() => {
+                  onSound("draw");
+                  onAction("draw_tile");
+                }}
+              >
+                📥 {t("game.drawTile")} ({boneyardCount})
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="action-fold"
+                disabled={!enabled}
+                onClick={() => {
+                  onSound("pass");
+                  onAction("pass");
+                }}
+              >
+                ⛔ {t("game.passDomino")}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
   return (
-    <div className="action-row rami-controls">
-      <button
-        className="action-check"
-        disabled={!enabled || hand.length > 7}
-        onClick={() => {
-          onSound("draw");
-          onAction("draw");
-        }}
-      >
-        {t("game.draw")}
-      </button>
-      <button
-        className="action-fold"
-        disabled={!enabled}
-        onClick={() => {
-          onSound("knock");
-          onAction("knock");
-        }}
-      >
-        {t("game.knock")}
-      </button>
-      {selectedCards && selectedCards.size > 0 && (
-        <>
-          <button
-            className="action-bet"
-            disabled={!enabled || selectedCards.size < 3}
-            onClick={() => {
-              const cards = hand.filter((c) =>
-                selectedCards.has(`${c.suit}-${c.rank}`),
-              );
-              onSound("meld");
-              onAction("meld", { cards });
-              onClearSelection?.();
-            }}
-          >
-            {t("game.meld")} ({selectedCards.size})
-          </button>
-          <button className="action-fold" onClick={() => onClearSelection?.()}>
-            {t("game.cancel")}
-          </button>
-        </>
-      )}
-      {hand.length > 0 ? (
-        hand.map((card) => (
-          <button
-            className="action-bet"
-            disabled={!enabled}
-            key={`${card.suit}-${card.rank}`}
-            onClick={() => {
-              onSound("discard");
-              onAction("discard", { card });
-            }}
-          >
-            {t("game.discardCard")} {cardView(card).value}
-            {cardView(card).suit}
-          </button>
-        ))
-      ) : (
-        <span className="muted">{t("game.waiting")}</span>
-      )}
+    <div
+      className="action-row rami-controls"
+      style={{ flexDirection: "column", gap: "8px" }}
+    >
+      <div className="controls-primary-group">
+        <button
+          type="button"
+          className="action-bet"
+          disabled={!enabled || hand.length > 7}
+          onClick={() => {
+            onSound("draw");
+            onAction("draw");
+          }}
+        >
+          {t("game.draw")}
+        </button>
+        {selectedCards && selectedCards.size > 0 && (
+          <>
+            <button
+              type="button"
+              className="action-check"
+              disabled={!enabled || selectedCards.size < 3}
+              onClick={() => {
+                const cards = hand.filter((c) =>
+                  selectedCards.has(`${c.suit}-${c.rank}`),
+                );
+                onSound("meld");
+                onAction("meld", { cards });
+                onClearSelection?.();
+              }}
+            >
+              {t("game.meld")} ({selectedCards.size})
+            </button>
+            <button
+              type="button"
+              className="action-fold"
+              onClick={() => onClearSelection?.()}
+            >
+              {t("game.cancel")}
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className="action-fold"
+          disabled={!enabled}
+          onClick={() => {
+            onSound("knock");
+            onAction("knock");
+          }}
+        >
+          {t("game.knock")}
+        </button>
+      </div>
+      <div className="controls-secondary-strip">
+        {hand.length > 0 ? (
+          <>
+            <span className="controls-strip-label">
+              {t("game.discardCard")} :
+            </span>
+            {hand.map((card) => (
+              <button
+                type="button"
+                className="action-check"
+                disabled={!enabled}
+                key={`${card.suit}-${card.rank}`}
+                onClick={() => {
+                  onSound("discard");
+                  onAction("discard", { card });
+                }}
+              >
+                {cardView(card).value}
+                {cardView(card).suit}
+              </button>
+            ))}
+          </>
+        ) : (
+          <span className="muted">{t("game.waiting")}</span>
+        )}
+      </div>
     </div>
   );
 }

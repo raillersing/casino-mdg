@@ -1,0 +1,42 @@
+/* MDG Game Club — Verified UI/UX Pro Max Design Tokens */
+:root {
+  --color-background: #090c11;
+  --color-card: #121722;
+  --color-surface-elevated: #192030;
+  --color-glass: rgba(12, 16, 24, 0.88);
+  --color-primary: #e4c06e;
+  --color-primary-bright: #f5dda0;
+  --color-on-primary: #141008;
+  --color-primary-soft: rgba(228, 192, 110, 0.14);
+  --color-success: #34d399;
+  --color-success-soft: rgba(52, 211, 153, 0.14);
+  --color-destructive: #f87171;
+  --color-foreground: #f6f7f9;
+  --color-secondary-foreground: #cbd5e1;
+  --color-muted-foreground: #94a3b8;
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-border-primary: rgba(228, 192, 110, 0.38);
+  --color-ring: #f5dda0;
+
+  --font-heading: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-8: 48px;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

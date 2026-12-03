@@ -61,9 +61,37 @@ export function createPaymentIntent(
   });
 }
 
-export function getPaymentIntents(accessToken: string) {
+export type PaymentMode = "live" | "sandbox" | "unavailable";
+
+export type PaymentCapabilities = {
+  mode: PaymentMode;
+  live_payments_enabled: boolean;
+  sandbox_enabled: boolean;
+  sandbox_webhooks_enabled?: boolean;
+  providers: Array<{ id: "mvola" | "orange" | "airtel"; label: string }>;
+  min_amount: number;
+  currency: string;
+};
+
+export function getPaymentCapabilities(signal?: AbortSignal) {
+  return fetch("/api/v1/payments/capabilities/", { signal }).then(
+    async (response) => {
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          payload.detail ||
+            "Impossible de vérifier la disponibilité des paiements.",
+        );
+      }
+      return payload as PaymentCapabilities;
+    },
+  );
+}
+
+export function getPaymentIntents(accessToken: string, signal?: AbortSignal) {
   return fetch("/api/v1/payments/intents/", {
     headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
   }).then(async (response) => {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {

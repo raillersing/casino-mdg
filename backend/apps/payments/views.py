@@ -32,6 +32,37 @@ def serialize_payment_intent(intent: PaymentIntent) -> dict:
     }
 
 
+class PaymentCapabilitiesView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        # Financial execution mode is a server-owned security boundary:
+        # live Mobile Money transfers are disabled and sandbox=True is enforced.
+        sandbox_webhooks_enabled = bool(
+            settings.DEBUG
+            or (
+                settings.PAYMENT_SANDBOX_WEBHOOKS_ENABLED
+                and settings.PAYMENT_WEBHOOK_SECRET != "dev-webhook-secret-change-me"
+                and len(settings.PAYMENT_WEBHOOK_SECRET) >= 32
+            )
+        )
+        return Response(
+            {
+                "mode": "sandbox",
+                "live_payments_enabled": False,
+                "sandbox_enabled": True,
+                "sandbox_webhooks_enabled": sandbox_webhooks_enabled,
+                "providers": [
+                    {"id": code, "label": label}
+                    for code, label in WebhookInboxEvent.PROVIDERS
+                ],
+                "min_amount": 1000,
+                "currency": "MGA",
+            }
+        )
+
+
 class PaymentWebhookView(APIView):
     permission_classes = [permissions.AllowAny]
     authentication_classes = []

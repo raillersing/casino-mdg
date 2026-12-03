@@ -5,6 +5,7 @@ interface Props {
   gameName?: string;
   filtered: boolean;
   failed: boolean;
+  stale?: boolean;
   onReset: () => void;
   onRefresh: () => void;
   onFindPlayers: () => void;
@@ -16,6 +17,7 @@ export function LobbyEmptyState({
   gameName,
   filtered,
   failed,
+  stale = false,
   onReset,
   onRefresh,
   onFindPlayers,
@@ -26,8 +28,11 @@ export function LobbyEmptyState({
   const tr = (fr: string, malagasy: string) => (mg ? malagasy : fr);
 
   return (
-    <section className="lobby-empty-v3" role={failed ? "alert" : "status"}>
-      {failed ? (
+    <section
+      className="lobby-empty-v3"
+      role={failed || stale ? "alert" : "status"}
+    >
+      {failed || stale ? (
         <RefreshCw size={28} aria-hidden="true" />
       ) : filtered ? (
         <Search size={28} aria-hidden="true" />
@@ -40,15 +45,20 @@ export function LobbyEmptyState({
               "Impossible de charger les tables.",
               "Tsy azo alaina ny latabatra.",
             )
-          : filtered
+          : stale
             ? tr(
-                "Aucune table pour ces filtres.",
-                "Tsy misy latabatra mifanaraka amin'ny sivana.",
+                "Actualisation impossible — disponibilité incertaine.",
+                "Tsy azo nohavaozina — tsy azo antoka ny fisian'ny latabatra.",
               )
-            : tr(
-                "Aucune table disponible pour le moment.",
-                "Tsy mbola misy latabatra azo idirana.",
-              )}
+            : filtered
+              ? tr(
+                  "Aucune table pour ces filtres.",
+                  "Tsy misy latabatra mifanaraka amin'ny sivana.",
+                )
+              : tr(
+                  "Aucune table disponible pour le moment.",
+                  "Tsy mbola misy latabatra azo idirana.",
+                )}
       </h3>
       <p>
         {failed
@@ -56,23 +66,28 @@ export function LobbyEmptyState({
               "Vérifiez votre connexion et réessayez.",
               "Jereo ny fifandraisana ary andramo indray.",
             )
-          : filtered
+          : stale
             ? tr(
-                "Retirez les filtres pour retrouver toutes les tables.",
-                "Esory ny sivana mba hahitana ny latabatra rehetra.",
+                "La dernière liste connue était vide, mais de nouvelles tables ont pu s’ouvrir depuis. Réessayez pour actualiser.",
+                "Foana ny lisitra farany fantatra, saingy mety misy latabatra vaovao nisokatra. Andramo indray hanavaozana.",
               )
-            : gameName
+            : filtered
               ? tr(
-                  `Vous pouvez chercher des adversaires pour ${gameName}, ou créer votre propre table.`,
-                  `Afaka mitady mpilalao amin'ny ${gameName} ianao, na mamorona latabatra.`,
+                  "Retirez les filtres pour retrouver toutes les tables.",
+                  "Esory ny sivana mba hahitana ny latabatra rehetra.",
                 )
-              : tr(
-                  "Choisissez un jeu pour chercher des adversaires ou créer une table.",
-                  "Misafidiana lalao hitadiavana mpilalao na hamoronana latabatra.",
-                )}
+              : gameName
+                ? tr(
+                    `Vous pouvez chercher des adversaires pour ${gameName}, ou créer votre propre table.`,
+                    `Afaka mitady mpilalao amin'ny ${gameName} ianao, na mamorona latabatra.`,
+                  )
+                : tr(
+                    "Choisissez un jeu pour chercher des adversaires ou créer une table.",
+                    "Misafidiana lalao hitadiavana mpilalao na hamoronana latabatra.",
+                  )}
       </p>
       <div className="lobby-empty-v3-actions">
-        {failed ? (
+        {failed || stale ? (
           <button
             type="button"
             className="button button-gold"

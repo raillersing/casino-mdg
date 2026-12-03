@@ -7,10 +7,12 @@ type Options = {
   tableId: string;
   gameType?: string;
   spectator: boolean;
+  userId: string;
   admissionToken: string;
   accessToken: string | null;
   closed: boolean;
   sequenceRef: { current: number };
+  isAdmissionValidForTable: (ticket: string, targetTableId?: string) => boolean;
   onMessage: (event: MessageEvent<string>) => void;
   onConnectionStateChange: (state: ConnectionState) => void;
 };
@@ -20,38 +22,32 @@ export function useGameSocketSession({
   tableId,
   gameType,
   spectator,
+  userId,
   admissionToken,
   accessToken,
   closed,
   sequenceRef,
+  isAdmissionValidForTable,
   onMessage,
   onConnectionStateChange,
 }: Options) {
-  // Admission cache belongs to one table, role and identity.
+  // Token rotation must not reconnect an otherwise unchanged game session.
+  const connectionKey = JSON.stringify([tableId, spectator, userId]);
   const scope = useMemo(
-    () => ({ tableId, spectator, accessToken, admissionToken, refreshed: "" }),
-    [tableId, spectator, accessToken, admissionToken],
+    () => ({ tableId, accessToken, admissionToken, refreshed: "" }),
+    [tableId, accessToken, admissionToken, connectionKey],
   );
   const enabled = Boolean(tableId && admissionToken && !closed);
   const getConnectionToken = useCallback(async () => {
     const ticket = scope.refreshed || scope.admissionToken;
-    if (ticket) {
-      try {
-        const claims = JSON.parse(
-          atob(ticket.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
-        );
-        if (!claims.exp || claims.exp > Date.now() / 1000 + 10) return ticket;
-      } catch {
-        // The engine remains the authority for token validity.
-        return ticket;
-      }
-    }
+    if (isAdmissionValidForTable(ticket, scope.tableId || undefined))
+      return ticket;
     if (!scope.accessToken || !scope.tableId)
       throw new Error("Admission requise");
     const admission = await getTableAdmission(scope.tableId, scope.accessToken);
     scope.refreshed = admission.admission_token;
     return scope.refreshed;
-  }, [scope]);
+  }, [scope, isAdmissionValidForTable]);
 
   const onOpen = useCallback(
     (socket: WebSocket) => {
@@ -79,7 +75,7 @@ export function useGameSocketSession({
   const session = useWebSocket(socketUrl, {
     enabled,
     token: admissionToken || undefined,
-    connectionKey: scope,
+    connectionKey,
     getConnectionToken,
     onOpen,
     onConnectionStateChange,

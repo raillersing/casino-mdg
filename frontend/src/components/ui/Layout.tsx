@@ -179,6 +179,11 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        {language === "MG"
+          ? "Handeha mivantana any amin'ny atiny"
+          : "Aller au contenu principal"}
+      </a>
       {/* Sidebar Desktop */}
       <aside className="sidebar">
         <Link to="/" className="brand-lockup">
@@ -219,9 +224,11 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="sidebar-user">
           {user ? (
             <>
-              <div className="avatar avatar-sm">{user.displayName[0]}</div>
+              <div className="avatar avatar-sm">
+                {(user.displayName || "?")[0]}
+              </div>
               <div>
-                <strong>{user.displayName}</strong>
+                <strong>{user.displayName || t("profile.visitor")}</strong>
                 <small>{t("profile.level", { level: user.level })}</small>
               </div>
             </>
@@ -248,7 +255,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="main-shell">
+      <div className={`main-shell ${isGamePage ? "is-game-page" : ""}`}>
         {isGuest && accessToken && (
           <div className="guest-banner" role="status">
             <div>
@@ -295,12 +302,14 @@ export function Layout({ children }: { children: ReactNode }) {
             )}
           </div>
           <div className="topbar-actions">
-            <NetworkQualityBadge compact />
+            <span className="topbar-telemetry">
+              <NetworkQualityBadge compact />
+            </span>
             {user && (
               <>
                 <button
                   type="button"
-                  className="icon-button social-hub-btn"
+                  className="icon-button social-hub-btn topbar-action-social topbar-secondary-desktop"
                   onClick={() => setShowSocialModal(true)}
                   title={
                     language === "MG" ? "Namana sy hafatra" : "Amis & Messages"
@@ -308,31 +317,22 @@ export function Layout({ children }: { children: ReactNode }) {
                   aria-label={
                     language === "MG" ? "Namana sy hafatra" : "Amis & Messages"
                   }
-                  style={{
-                    color: "#83aeea",
-                    background: "rgba(131, 174, 234, 0.12)",
-                    borderColor: "rgba(131, 174, 234, 0.3)",
-                  }}
                 >
-                  <Users size={18} />
+                  <Users size={18} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  className="icon-button"
+                  className="icon-button topbar-action-missions topbar-secondary-desktop"
                   onClick={() => setShowMissionsModal(true)}
                   title="Missions quotidiennes & Bonus Série"
                   aria-label="Missions quotidiennes & Bonus Série"
-                  style={{
-                    color: "#ff7043",
-                    background: "rgba(255, 112, 67, 0.12)",
-                    borderColor: "rgba(255, 112, 67, 0.3)",
-                  }}
                 >
-                  <Flame size={18} />
+                  <Flame size={18} aria-hidden="true" />
                 </button>
               </>
             )}
             <button
+              type="button"
               className="language-toggle"
               onClick={() =>
                 void i18n.changeLanguage(language === "FR" ? "mg" : "fr")
@@ -347,17 +347,19 @@ export function Layout({ children }: { children: ReactNode }) {
                 className="top-avatar avatar"
                 aria-label={t("a11y.openProfile")}
               >
-                {user.displayName[0]}
+                {(user.displayName || "?")[0]}
               </Link>
             ) : (
               <Link to="/auth" className="login-link">
-                <LogIn size={16} /> {t("nav.login")}
+                <LogIn size={16} aria-hidden="true" /> {t("nav.login")}
               </Link>
             )}
           </div>
         </header>
 
-        <main className="content">{children}</main>
+        <main id="main-content" className="content">
+          {children}
+        </main>
 
         <DailyMissionsModal
           isOpen={showMissionsModal}
@@ -369,57 +371,59 @@ export function Layout({ children }: { children: ReactNode }) {
           onClose={() => setShowSocialModal(false)}
         />
 
-        {/* Bottom Navigation Bar (mobile) — 4 onglets tactiles haute-visibilité */}
-        <nav
-          className={`bottom-nav ${isGamePage ? "hidden" : ""}`}
-          aria-label={`${t("a11y.primaryNavigation")} — mobile barre`}
-        >
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) => (isActive ? "active" : "")}
-            onClick={() => haptics.tabChange()}
+        {/* Bottom Navigation Bar (mobile) — masquée sur les tables de jeu pour ne jamais recouvrir les commandes */}
+        {!isGamePage && (
+          <nav
+            className="bottom-nav"
+            aria-label={`${t("a11y.primaryNavigation")} — mobile barre`}
           >
-            <Home size={20} />
-            <span>{t("nav.home") || "Accueil"}</span>
-          </NavLink>
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) => (isActive ? "active" : "")}
+              onClick={() => haptics.tabChange()}
+            >
+              <Home size={20} />
+              <span>{t("nav.home") || "Accueil"}</span>
+            </NavLink>
 
-          <NavLink
-            to="/games"
-            className={({ isActive }) =>
-              isActive ||
-              location.pathname.startsWith("/play/") ||
-              location.pathname.startsWith("/lobby/")
-                ? "active"
-                : ""
-            }
-          >
-            <Gamepad2 size={22} />
-            <span>{t("nav.games")}</span>
-          </NavLink>
+            <NavLink
+              to="/games"
+              className={({ isActive }) =>
+                isActive ||
+                location.pathname.startsWith("/play/") ||
+                location.pathname.startsWith("/lobby/")
+                  ? "active"
+                  : ""
+              }
+            >
+              <Gamepad2 size={22} />
+              <span>{t("nav.games")}</span>
+            </NavLink>
 
-          <NavLink
-            to="/mes-parties"
-            className={({ isActive }) => (isActive ? "active" : "")}
-            onClick={() => haptics.tabChange()}
-          >
-            <Users size={20} />
-            <span>{t("nav.myGames", "Mes parties")}</span>
-          </NavLink>
+            <NavLink
+              to="/mes-parties"
+              className={({ isActive }) => (isActive ? "active" : "")}
+              onClick={() => haptics.tabChange()}
+            >
+              <Users size={20} />
+              <span>{t("nav.myGames", "Mes parties")}</span>
+            </NavLink>
 
-          <NavLink
-            to={user ? "/profile" : "/auth"}
-            className={({ isActive }) => (isActive ? "active" : "")}
-            onClick={() => haptics.tabChange()}
-          >
-            <CircleUserRound size={20} />
-            <span>
-              {user
-                ? t("nav.profile") || "Profil"
-                : t("nav.login") || "Connexion"}
-            </span>
-          </NavLink>
-        </nav>
+            <NavLink
+              to={user ? "/profile" : "/auth"}
+              className={({ isActive }) => (isActive ? "active" : "")}
+              onClick={() => haptics.tabChange()}
+            >
+              <CircleUserRound size={20} />
+              <span>
+                {user
+                  ? t("nav.profile") || "Profil"
+                  : t("nav.login") || "Connexion"}
+              </span>
+            </NavLink>
+          </nav>
+        )}
       </div>
     </div>
   );

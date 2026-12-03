@@ -631,24 +631,94 @@ test("reconnects the table socket after a transient disconnect", async ({
   ).toMatchObject({ sequence: 9 });
 });
 
-test("a terminal table close stops socket reconnection", async ({ page }) => {
+test("ignores obsolete socket messages and stops reconnecting after closure", async ({
+  page,
+}) => {
   await stubGameApis(page);
-  await page.goto("/game/ludo/EMERALD-01");
+  await page.goto("/game/poker/EMERALD-01");
   await expectCanonicalJoin(page);
+
   const initial = await page.evaluate(() => {
-    const sockets = (window as Window & { __wsInstances: Array<{
-      onmessage: ((event: MessageEvent<string>) => void) | null;
-      readyState: number;
-    }> }).__wsInstances;
-    sockets.at(-1)?.onmessage?.(new MessageEvent("message", {
-      data: JSON.stringify({ type: "error", table_id: "table-emerald", payload: "table is closed" }),
-    }));
+    const sockets = (
+      window as Window & { __wsInstances: Array<{ readyState: number }> }
+    ).__wsInstances;
+    window.dispatchEvent(new Event("offline"));
     return sockets.length;
   });
-  await expect(page.getByRole("heading", { name: "Table terminée" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as Window & { __wsInstances: Array<{ readyState: number }> })
+            .__wsInstances.at(-1)?.readyState,
+      ),
+    )
+    .toBe(3);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect.poll(() => page.evaluate(() => {
-    const sockets = (window as Window & { __wsInstances: Array<{ readyState: number }> }).__wsInstances;
-    return { count: sockets.length, lastState: sockets.at(-1)?.readyState };
-  })).toEqual({ count: initial, lastState: 3 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as Window & { __wsInstances: unknown[] }).__wsInstances.length,
+      ),
+    )
+    .toBeGreaterThan(initial);
+  await expectCanonicalJoin(page);
+
+  const current = await page.evaluate((index) => {
+    const sockets = (
+      window as Window & {
+        __wsInstances: Array<{
+          onmessage: ((event: MessageEvent<string>) => void) | null;
+        }>;
+      }
+    ).__wsInstances;
+    sockets[index - 1]?.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({
+          type: "error",
+          table_id: "table-emerald",
+          payload: "table is closed",
+        }),
+      }),
+    );
+    return sockets.length;
+  }, initial);
+  await expect(page.locator(".game-room")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Table terminée" })).toHaveCount(
+    0,
+  );
+
+  await page.evaluate(() => {
+    const sockets = (
+      window as Window & {
+        __wsInstances: Array<{
+          onmessage: ((event: MessageEvent<string>) => void) | null;
+        }>;
+      }
+    ).__wsInstances;
+    sockets.at(-1)?.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({
+          type: "error",
+          table_id: "table-emerald",
+          payload: "table is closed",
+        }),
+      }),
+    );
+  });
+  await expect(
+    page.getByRole("heading", { name: "Table terminée" }),
+  ).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const sockets = (
+          window as Window & { __wsInstances: Array<{ readyState: number }> }
+        ).__wsInstances;
+        return { count: sockets.length, lastState: sockets.at(-1)?.readyState };
+      }),
+    )
+    .toEqual({ count: current, lastState: 3 });
 });
