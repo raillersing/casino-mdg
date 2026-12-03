@@ -57,9 +57,11 @@ describe("getTables", () => {
 
   it("forwards the caller's cancellation signal and identity", async () => {
     const controller = new AbortController();
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ results: [] }), { status: 200 }),
-    );
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify({ results: [] }), { status: 200 }),
+      );
     await getTables("ludo", "test-token", controller.signal);
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/games/tables/?game_type=ludo",

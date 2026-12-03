@@ -45,7 +45,9 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
       const revision = ++scope.revision;
       scope.request = controller;
       const valid = () =>
-        scope.active && scope.revision === revision && !controller.signal.aborted;
+        scope.active &&
+        scope.revision === revision &&
+        !controller.signal.aborted;
       const update = (change: Partial<Snapshot>) =>
         setSnapshot((previous) =>
           valid()
@@ -69,7 +71,9 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
         if (foreground) {
           update({
             error:
-              reason instanceof Error ? reason.message : "Chargement impossible.",
+              reason instanceof Error
+                ? reason.message
+                : "Chargement impossible.",
             loading: false,
           });
         }
