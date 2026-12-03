@@ -123,10 +123,8 @@ def join_table(table, user, buy_in=None):
     if table.status == "running":
         try:
             live = engine_activity().get(str(table.pk), {})
-            waiting = live.get("waiting") is True or (
-                table.game_type == "poker" and live.get("started") is True
-            )
-        except (requests.RequestException, ValueError):
+            waiting = isinstance(live, dict) and live.get("waiting") is True
+        except (requests.RequestException, ValueError, KeyError, TypeError):
             waiting = False
         if not waiting:
             raise ValueError("Cette partie a déjà commencé.")
