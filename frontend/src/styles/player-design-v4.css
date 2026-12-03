@@ -358,6 +358,7 @@ summary {
 
 .bottom-nav > a {
   position: relative;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -368,7 +369,7 @@ summary {
   color: var(--v4-muted);
   font-size: 11px;
   font-weight: 600;
-  padding: 5px 4px;
+  padding: 5px 2px;
   transition:
     color 0.18s var(--v4-ease),
     background-color 0.18s var(--v4-ease),
@@ -1465,5 +1466,120 @@ textarea.auth-name-field {
   .button {
     transition: none !important;
     transform: none !important;
+  }
+}
+
+/* Small-screen player journeys: compact rows and clearly grouped actions. */
+@media (max-width: 599px) {
+  .home-game-v2 .home-game-hero {
+    min-height: 0;
+  }
+
+  .home-game-v2 .home-game-hero-content {
+    padding: 16px;
+  }
+
+  .home-game-v2 .home-game-hero-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .home-game-v2 .home-game-hero-actions > :is(a, button) {
+    min-height: 48px;
+    justify-content: center;
+  }
+
+  .home-game-v2 .home-game-featured-badge,
+  .discovery-game .discovery-art-badge,
+  .discovery-game .discovery-card-copy p,
+  .game-lobby-entry-copy p {
+    display: none;
+  }
+
+  .discovery-page {
+    gap: 16px;
+  }
+
+  .discovery-page .discovery-section-head,
+  .discovery-page .discovery-tools {
+    margin-bottom: 10px;
+  }
+
+  .discovery-page .discovery-tools {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .discovery-page .discovery-grid {
+    gap: 10px;
+  }
+
+  .discovery-page .discovery-game {
+    padding: 6px;
+    border-radius: 14px;
+  }
+
+  .discovery-game .discovery-card {
+    display: grid;
+    grid-template-columns: minmax(92px, 35%) minmax(0, 1fr);
+    align-items: stretch;
+    text-align: start;
+  }
+
+  .discovery-game .discovery-card .discovery-art {
+    aspect-ratio: auto;
+    min-height: 96px;
+  }
+
+  .discovery-game .discovery-card .discovery-art img {
+    position: absolute;
+    inset: 0;
+  }
+
+  .discovery-game .discovery-card-copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px;
+  }
+
+  .discovery-game .discovery-card h3 {
+    margin: 0;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .discovery-game .discovery-card-action {
+    margin-top: 2px;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .discovery-game .discovery-secondary-actions,
+  .game-lobby-entry .game-lobby-other-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .discovery-game .discovery-secondary-actions > .button,
+  .game-lobby-entry .game-lobby-other-actions > button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  .game-lobby-entry .game-lobby-format-options > button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .game-lobby-entry .game-lobby-find {
+    min-height: 52px;
   }
 }
