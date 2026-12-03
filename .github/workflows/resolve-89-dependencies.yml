@@ -25,9 +25,26 @@ jobs:
             exit 1
           fi
           node -e "const fs=require('fs');const p='vite.config.ts';const s=fs.readFileSync(p,'utf8');const marker=\" || id.includes('node_modules/socket.io-client')\";if(s.split(marker).length!==2)throw Error('Unexpected Vite config');fs.writeFileSync(p,s.replace(marker,''))"
-          npm pkg delete dependencies.socket.io-client
-          npm pkg set 'dependencies.react-router-dom=7.18.5'
+          node <<'JS'
+          const fs = require('node:fs');
+          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          if (p.name !== 'casino-mdg-frontend' || !p.dependencies['socket.io-client'] || !p.devDependencies.vite) throw Error('Unexpected manifest');
+          delete p.dependencies['socket.io-client'];
+          p.dependencies['react-router-dom'] = '7.18.5';
+          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
+          JS
           npm install --package-lock-only --ignore-scripts
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const p = require('./package.json');
+          const l = require('./package-lock.json');
+          assert.equal(p.name, 'casino-mdg-frontend');
+          assert.deepEqual(l.packages[''].dependencies, p.dependencies);
+          assert.deepEqual(l.packages[''].devDependencies, p.devDependencies);
+          assert.equal(l.packages['node_modules/react-router'].version, '7.18.5');
+          assert.ok(Object.keys(l.packages).length > 500);
+          assert.ok(!Object.keys(l.packages).some(k => /node_modules\/(socket\.io-client|engine\.io-client)$/.test(k)));
+          JS
           echo 'LOCK_DIFF_BEGIN'
           git diff -- package.json package-lock.json vite.config.ts
           echo 'LOCK_DIFF_END'
