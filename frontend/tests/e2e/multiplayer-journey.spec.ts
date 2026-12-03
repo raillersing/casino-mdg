@@ -631,9 +631,7 @@ test("reconnects the table socket after a transient disconnect", async ({
   ).toMatchObject({ sequence: 9 });
 });
 
-test("ignores obsolete socket messages and stops reconnecting after closure", async ({
-  page,
-}) => {
+test("ignores stale sockets and stops after table closure", async ({ page }) => {
   await stubGameApis(page);
   await page.goto("/game/poker/EMERALD-01");
   await expectCanonicalJoin(page);
@@ -707,10 +705,10 @@ test("ignores obsolete socket messages and stops reconnecting after closure", as
       }),
     );
   });
-  await expect(
-    page.getByRole("heading", { name: "Table terminée" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Table terminée" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  // Observe beyond the first reconnect backoff, not just the immediate event.
+  await page.waitForTimeout(2600);
   await expect
     .poll(() =>
       page.evaluate(() => {

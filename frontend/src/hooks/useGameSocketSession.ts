@@ -34,7 +34,13 @@ export function useGameSocketSession({
   // Token rotation must not reconnect an otherwise unchanged game session.
   const connectionKey = JSON.stringify([tableId, spectator, userId]);
   const scope = useMemo(
-    () => ({ tableId, accessToken, admissionToken, refreshed: "" }),
+    () => ({
+      tableId,
+      accessToken,
+      admissionToken,
+      connectionKey,
+      refreshed: "",
+    }),
     [tableId, accessToken, admissionToken, connectionKey],
   );
   const enabled = Boolean(tableId && admissionToken && !closed);
@@ -75,7 +81,7 @@ export function useGameSocketSession({
   const session = useWebSocket(socketUrl, {
     enabled,
     token: admissionToken || undefined,
-    connectionKey,
+    connectionKey: scope.connectionKey,
     getConnectionToken,
     onOpen,
     onConnectionStateChange,
