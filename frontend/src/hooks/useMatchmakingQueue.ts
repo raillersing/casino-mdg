@@ -93,7 +93,8 @@ export function useMatchmakingQueue(
         scope.seenQueue = false;
         return;
       }
-      if (ticket.status === "queued" && !scope.resumeOnly) scope.seenQueue = true;
+      if (ticket.status === "queued" && !scope.resumeOnly)
+        scope.seenQueue = true;
       if (
         ticket.status === "matched" &&
         autoNavigate &&

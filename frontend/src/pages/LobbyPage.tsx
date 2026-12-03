@@ -387,7 +387,14 @@ export function LobbyPage() {
       return;
     }
     await startMatchmaking(matchSize);
-  }, [accessToken, isGameLobby, urlGameType, navigate, startMatchmaking, matchSize]);
+  }, [
+    accessToken,
+    isGameLobby,
+    urlGameType,
+    navigate,
+    startMatchmaking,
+    matchSize,
+  ]);
 
   useEffect(() => {
     if (!accessToken || searchParams.get("action") !== "matchmaking") return;
