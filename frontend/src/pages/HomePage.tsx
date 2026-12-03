@@ -261,6 +261,9 @@ export function HomePage() {
         </div>
       </section>
       <div className="home-game-footer-links">
+        <Link to="/lobby">
+          {tr("Trouver une table", "Hitady latabatra")} <ArrowRight size={16} />
+        </Link>
         <Link to="/support">
           {tr("Besoin d'aide ?", "Mila fanampiana?")} <ArrowRight size={16} />
         </Link>
