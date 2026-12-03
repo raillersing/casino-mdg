@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -20,6 +21,7 @@ interface WithdrawalModalProps {
   token: string | null;
   availableBalance: number;
   defaultPhone?: string;
+  sandboxMode?: boolean;
   onWithdrawalSuccess: () => void;
 }
 
@@ -65,8 +67,10 @@ export function WithdrawalModal({
   token,
   availableBalance,
   defaultPhone = "",
+  sandboxMode = true,
   onWithdrawalSuccess,
 }: WithdrawalModalProps) {
+  const { t } = useTranslation();
   const [operator, setOperator] = useState<"mvola" | "orange" | "airtel">(
     "mvola",
   );
@@ -166,18 +170,44 @@ export function WithdrawalModal({
       >
         <div className="modal-header">
           <div className="modal-title-lockup">
-            <span className="eyebrow gold">Retrait Mobile Money</span>
-            <h2>Retirer vos gains en Ariary</h2>
+            <span className="eyebrow gold">
+              {sandboxMode
+                ? t("wallet.withdrawModalSandboxEyebrow")
+                : t("wallet.withdrawModalLiveEyebrow")}
+            </span>
+            <h2>
+              {sandboxMode
+                ? t("wallet.withdrawModalSandboxTitle")
+                : t("wallet.withdrawModalLiveTitle")}
+            </h2>
           </div>
           <button
             type="button"
             className="icon-button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={t("a11y.close")}
           >
             <X size={18} />
           </button>
         </div>
+
+        {sandboxMode && (
+          <div
+            className="alert-box"
+            role="status"
+            style={{
+              margin: "10px 0 6px",
+              padding: "10px 12px",
+              borderRadius: "8px",
+              background: "rgba(211, 176, 107, 0.12)",
+              border: "1px solid rgba(211, 176, 107, 0.35)",
+              fontSize: "12px",
+              color: "var(--text)",
+            }}
+          >
+            {t("wallet.withdrawModalSandboxNotice")}
+          </div>
+        )}
 
         {result ? (
           <div
@@ -199,7 +229,11 @@ export function WithdrawalModal({
               <CheckCircle2 size={32} />
             </div>
 
-            <h3>Demande de retrait enregistrée !</h3>
+            <h3>
+              {result.sandbox || sandboxMode
+                ? t("wallet.withdrawModalSandboxSuccessTitle")
+                : t("wallet.withdrawModalLiveSuccessTitle")}
+            </h3>
             <p
               style={{
                 color: "var(--muted)",
@@ -208,8 +242,11 @@ export function WithdrawalModal({
                 margin: "8px auto 16px",
               }}
             >
-              {result.message ||
-                `Votre demande de retrait de ${amount.toLocaleString("fr-FR")} Ar vers le numéro ${phone} (${activeOp.name}) est en cours de transfert.`}
+              {result.sandbox || sandboxMode
+                ? result.message ||
+                  t("wallet.withdrawModalSandboxSuccessFallback")
+                : result.message ||
+                  `Votre demande de retrait de ${amount.toLocaleString("fr-FR")} Ar vers le numéro ${phone} (${activeOp.name}) est en cours de transfert.`}
             </p>
 
             <div
@@ -481,8 +518,9 @@ export function WithdrawalModal({
             >
               <Lock size={14} color="var(--gold)" />
               <span>
-                Le montant sera bloqué de votre solde et débloqué immédiatement
-                sur votre compte Mobile Money dès confirmation de l'opérateur.
+                {sandboxMode
+                  ? t("wallet.withdrawModalSandboxNotice")
+                  : "Le montant est réservé sur votre solde pendant la confirmation de l'opérateur Mobile Money."}
               </span>
             </div>
 
@@ -499,7 +537,7 @@ export function WithdrawalModal({
                 onClick={onClose}
                 disabled={loading}
               >
-                Annuler
+                {t("common.cancel", "Annuler")}
               </button>
               <button
                 type="submit"
@@ -510,12 +548,20 @@ export function WithdrawalModal({
                 {loading ? (
                   <>
                     <Loader2 size={16} className="spin" />
-                    <span>Traitement…</span>
+                    <span>{t("wallet.creating")}</span>
                   </>
                 ) : (
                   <>
                     <ArrowUpRight size={16} />
-                    <span>Retirer {amount.toLocaleString("fr-FR")} Ar</span>
+                    <span>
+                      {sandboxMode
+                        ? t("wallet.withdrawModalSubmitSandbox", {
+                            amount: amount.toLocaleString("fr-FR"),
+                          })
+                        : t("wallet.withdrawModalSubmitLive", {
+                            amount: amount.toLocaleString("fr-FR"),
+                          })}
+                    </span>
                   </>
                 )}
               </button>

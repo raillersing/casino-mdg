@@ -37,6 +37,14 @@ export function TableAvailabilityCard({
         ? tr("En cours", "Efa mandeha")
         : tr("En attente", "Miandry");
 
+  const fillPercent = Math.min(100, Math.round((reserved / capacity) * 100));
+  const statusClass =
+    table.status === "finished"
+      ? "status-finished"
+      : table.status === "running"
+        ? "status-running"
+        : "status-open";
+
   return (
     <article className="game-lobby-table-card">
       <div className="game-lobby-table-top">
@@ -47,7 +55,15 @@ export function TableAvailabilityCard({
             {reserved}/{capacity} {tr("places réservées", "toerana voatokana")}
           </span>
         </div>
-        <span className="game-lobby-table-status">{statusLabel}</span>
+        <span className={`game-lobby-table-status ${statusClass}`}>
+          {statusLabel}
+        </span>
+      </div>
+      <div className="table-seat-meter" aria-hidden="true">
+        <div
+          className={`table-seat-meter-fill ${isFull ? "is-full" : ""}`}
+          style={{ width: `${fillPercent}%` }}
+        />
       </div>
 
       <div className="game-lobby-table-details">

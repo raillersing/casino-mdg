@@ -478,8 +478,8 @@ export function ClubsPage() {
             gap: "8px",
           }}
         >
-          <Trophy size={16} />
-          Ligue &amp; Classement Général 🏆
+          <Trophy size={16} aria-hidden="true" />
+          Ligue &amp; Classement Général
         </button>
       </div>
 
@@ -594,91 +594,97 @@ export function ClubsPage() {
                   background: "rgba(255, 255, 255, 0.02)",
                   borderRadius: "12px",
                   border: "1px solid rgba(255, 255, 255, 0.08)",
-                  overflow: "hidden",
+                  overflowX: "auto",
+                  WebkitOverflowScrolling: "touch",
                 }}
               >
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "50px 1.5fr 1fr 1fr 120px",
-                    padding: "12px 16px",
-                    background: "rgba(255, 255, 255, 0.04)",
-                    fontSize: "0.78rem",
-                    fontWeight: 700,
-                    color: "var(--muted)",
-                    borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
-                  }}
-                >
-                  <span>RANG</span>
-                  <span>CLUB</span>
-                  <span>STATUT</span>
-                  <span>TABLES</span>
-                  <span style={{ textAlign: "right" }}>POINTS</span>
-                </div>
-                {league.map((c) => (
+                <div style={{ minWidth: "520px" }}>
                   <div
-                    key={c.club_id}
                     style={{
                       display: "grid",
                       gridTemplateColumns: "50px 1.5fr 1fr 1fr 120px",
                       padding: "12px 16px",
-                      borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
-                      fontSize: "0.85rem",
-                      alignItems: "center",
+                      background: "rgba(255, 255, 255, 0.04)",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      color: "var(--muted)",
+                      borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
                     }}
                   >
-                    <span
-                      style={{
-                        fontWeight: 700,
-                        color: c.rank <= 3 ? "var(--gold)" : "var(--muted)",
-                      }}
-                    >
-                      #{c.rank}
-                    </span>
-                    <div>
-                      <strong style={{ display: "block" }}>{c.name}</strong>
-                      <small
-                        style={{ color: "var(--muted)", fontSize: "0.75rem" }}
-                      >
-                        {c.code} · {c.city || "Madagascar"}
-                      </small>
-                    </div>
-                    <div>
-                      {c.is_certified ? (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "4px",
-                            color: "var(--gold)",
-                            fontSize: "0.78rem",
-                            fontWeight: 600,
-                          }}
-                        >
-                          <ShieldCheck size={13} /> Certifié
-                        </span>
-                      ) : (
-                        <span
-                          style={{ color: "var(--muted)", fontSize: "0.78rem" }}
-                        >
-                          Standard
-                        </span>
-                      )}
-                    </div>
-                    <span style={{ color: "var(--soft)" }}>
-                      {c.tables_count} active(s)
-                    </span>
-                    <span
-                      style={{
-                        textAlign: "right",
-                        fontWeight: 700,
-                        color: "var(--gold)",
-                      }}
-                    >
-                      {c.total_points} pts
-                    </span>
+                    <span>RANG</span>
+                    <span>CLUB</span>
+                    <span>STATUT</span>
+                    <span>TABLES</span>
+                    <span style={{ textAlign: "right" }}>POINTS</span>
                   </div>
-                ))}
+                  {league.map((c) => (
+                    <div
+                      key={c.club_id}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "50px 1.5fr 1fr 1fr 120px",
+                        padding: "12px 16px",
+                        borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
+                        fontSize: "0.85rem",
+                        alignItems: "center",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          color: c.rank <= 3 ? "var(--gold)" : "var(--muted)",
+                        }}
+                      >
+                        #{c.rank}
+                      </span>
+                      <div>
+                        <strong style={{ display: "block" }}>{c.name}</strong>
+                        <small
+                          style={{ color: "var(--muted)", fontSize: "0.75rem" }}
+                        >
+                          {c.code} · {c.city || "Madagascar"}
+                        </small>
+                      </div>
+                      <div>
+                        {c.is_certified ? (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px",
+                              color: "var(--gold)",
+                              fontSize: "0.78rem",
+                              fontWeight: 600,
+                            }}
+                          >
+                            <ShieldCheck size={13} /> Certifié
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              color: "var(--muted)",
+                              fontSize: "0.78rem",
+                            }}
+                          >
+                            Standard
+                          </span>
+                        )}
+                      </div>
+                      <span style={{ color: "var(--soft)" }}>
+                        {c.tables_count} active(s)
+                      </span>
+                      <span
+                        style={{
+                          textAlign: "right",
+                          fontWeight: 700,
+                          color: "var(--gold)",
+                        }}
+                      >
+                        {c.total_points} pts
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}

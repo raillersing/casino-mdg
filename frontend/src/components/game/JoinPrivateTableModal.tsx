@@ -80,7 +80,7 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
       }}
     >
       <section
-        className="create-table-modal"
+        className="create-table-modal join-private-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="join-private-title"
@@ -88,10 +88,10 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
         style={{
           width: "min(92vw, 440px)",
           padding: "24px",
-          background: "#161b26",
-          border: "1px solid rgba(168, 85, 247, 0.4)",
-          borderRadius: "16px",
-          boxShadow: "0 25px 60px rgba(0,0,0,0.65)",
+          background: "linear-gradient(165deg, #161e2e 0%, #0d121c 100%)",
+          border: "1px solid rgba(216, 180, 106, 0.34)",
+          borderRadius: "20px",
+          boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
         }}
       >
         <div className="modal-heading" style={{ marginBottom: "16px" }}>
@@ -99,7 +99,7 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
             <span
               className="eyebrow"
               style={{
-                color: "#c084fc",
+                color: "#f2dc9f",
                 textTransform: "uppercase",
                 fontSize: "11px",
                 letterSpacing: "1px",
@@ -110,7 +110,7 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
             </span>
             <h2
               id="join-private-title"
-              style={{ margin: "4px 0 0", fontSize: "20px", color: "#fff" }}
+              style={{ margin: "4px 0 0", fontSize: "20px", color: "#fffdf8" }}
             >
               Rejoindre une Table Privée
             </h2>
@@ -122,13 +122,13 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
             onClick={onClose}
             style={{
               background: "rgba(255,255,255,0.08)",
-              border: "none",
+              border: "1px solid rgba(255,255,255,0.12)",
               color: "#fff",
-              borderRadius: "50%",
-              width: "36px",
-              height: "36px",
+              borderRadius: "12px",
+              width: "40px",
+              height: "40px",
               cursor: "pointer",
-              fontSize: "18px",
+              fontSize: "16px",
             }}
           >
             ✕
@@ -137,24 +137,25 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
 
         <p
           style={{
-            color: "#94a3b8",
+            color: "#c5ccd8",
             fontSize: "13px",
             lineHeight: 1.5,
             marginBottom: "16px",
           }}
         >
           Entrez le code à 6 caractères partagé par votre ami (ex:{" "}
-          <strong style={{ color: "#e8c374" }}>XKAMHZ</strong>) ou le code de
+          <strong style={{ color: "#f2dc9f" }}>XKAMHZ</strong>) ou le code de
           salle pour entrer directement dans la partie.
         </p>
 
         {error && (
           <div
+            role="alert"
             style={{
               padding: "10px 14px",
               marginBottom: "16px",
-              borderRadius: "8px",
-              background: "rgba(239, 68, 68, 0.15)",
+              borderRadius: "10px",
+              background: "rgba(239, 68, 68, 0.14)",
               border: "1px solid rgba(239, 68, 68, 0.4)",
               color: "#fca5a5",
               fontSize: "13px",
@@ -170,7 +171,7 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
             style={{
               display: "block",
               fontWeight: 600,
-              color: "#cbd5e1",
+              color: "#d7dde8",
               fontSize: "13px",
               marginBottom: "8px",
             }}
@@ -191,7 +192,7 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
             }}
             style={{
               width: "100%",
-              minHeight: "48px",
+              minHeight: "50px",
               fontSize: "18px",
               fontWeight: 700,
               letterSpacing: "3px",
@@ -199,16 +200,16 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
               textTransform: "uppercase",
               boxSizing: "border-box",
               background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(168, 85, 247, 0.5)",
-              borderRadius: "10px",
+              border: "1px solid rgba(216, 180, 106, 0.45)",
+              borderRadius: "12px",
               color: "#f8fafc",
               marginBottom: "20px",
             }}
           />
 
           {preview && (
-            <div>
-              <p>
+            <div style={{ marginBottom: "18px" }}>
+              <p style={{ color: "#d7dde8", fontSize: "13px" }}>
                 {preview.name} · Minimum{" "}
                 {(preview.stake_amount || 0).toLocaleString()} Ar · Disponible{" "}
                 {available.toLocaleString()} Ar
@@ -224,7 +225,9 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
                 onChange={(e) => setBuyIn(Number(e.target.value))}
                 className="text-input"
               />
-              <p>Sans plafond de table, dans la limite du solde disponible.</p>
+              <p style={{ color: "#98a2b3", fontSize: "12px" }}>
+                Sans plafond de table, dans la limite du solde disponible.
+              </p>
             </div>
           )}
           <div
@@ -241,8 +244,9 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
               onClick={onClose}
               disabled={loading}
               style={{
+                minHeight: "44px",
                 padding: "10px 18px",
-                borderRadius: "8px",
+                borderRadius: "12px",
                 fontSize: "13px",
                 cursor: "pointer",
               }}
@@ -254,14 +258,12 @@ export const JoinPrivateTableModal: React.FC<JoinPrivateTableModalProps> = ({
               className="button button-gold"
               disabled={loading || !code.trim()}
               style={{
+                minHeight: "44px",
                 padding: "10px 22px",
-                borderRadius: "8px",
+                borderRadius: "12px",
                 fontSize: "13px",
                 fontWeight: 700,
                 cursor: "pointer",
-                background: "linear-gradient(135deg, #a855f7, #6366f1)",
-                borderColor: "#a855f7",
-                color: "#fff",
               }}
             >
               {loading ? "Connexion..." : "Rejoindre la Salle"}

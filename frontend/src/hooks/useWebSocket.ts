@@ -12,6 +12,7 @@ export type ConnectionState =
 
 type WebSocketOptions = {
   enabled?: boolean;
+  connectionKey?: string;
   token?: string;
   getConnectionToken?: () => Promise<string>;
   onOpen?: (socket: WebSocket) => void;
@@ -40,6 +41,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
   const accessToken = useGameStore((state) => state.accessToken);
   const {
     enabled = true,
+    connectionKey = "",
     token: explicitToken,
     getConnectionToken,
     onOpen,
@@ -48,6 +50,12 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     onConnectionStateChange,
     onLatencyUpdate,
   } = options;
+
+  const explicitTokenRef = useRef(explicitToken);
+  explicitTokenRef.current = explicitToken;
+  const accessTokenRef = useRef(accessToken);
+  accessTokenRef.current = accessToken;
+  const hasAuthToken = Boolean(explicitToken || accessToken);
 
   callbacks.current = {
     getConnectionToken,
@@ -76,7 +84,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
 
     const socketUrl = new URL(url, window.location.href);
     socketUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    let authToken = explicitToken || accessToken;
+    let authToken = explicitTokenRef.current || accessTokenRef.current;
     try {
       if (callbacks.current.getConnectionToken)
         authToken = await callbacks.current.getConnectionToken();
@@ -181,7 +189,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
         // Handled by consumer callbacks
       }
     };
-  }, [accessToken, explicitToken, setReconnecting, updateState, url]);
+  }, [setReconnecting, updateState, url]);
 
   const send = useCallback((data: object) => {
     if (ws.current?.readyState === WebSocket.OPEN) {
@@ -192,13 +200,19 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
   // Gestion des événements réseau du navigateur (Online / Offline instantané)
   useEffect(() => {
     const handleOnline = () => {
-      if (!enabled) return;
+      if (!enabled || !hasAuthToken) return;
+      if (
+        ws.current?.readyState === WebSocket.OPEN ||
+        ws.current?.readyState === WebSocket.CONNECTING
+      ) {
+        return;
+      }
       if (reconnectTimer.current !== null) {
         window.clearTimeout(reconnectTimer.current);
         reconnectTimer.current = null;
       }
       reconnectAttempts.current = 0;
-      connect();
+      void connect();
     };
 
     const handleOffline = () => {
@@ -216,11 +230,12 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [connect, enabled, updateState]);
+  }, [connect, enabled, hasAuthToken, updateState]);
 
   useEffect(() => {
-    if (!enabled || !url || (!explicitToken && !accessToken)) return;
-    connect();
+    if (!enabled || !url || !hasAuthToken) return;
+    reconnectAttempts.current = 0;
+    void connect();
     return () => {
       closed.current = true;
       invalidateConnection();
@@ -232,9 +247,18 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
         window.clearInterval(heartbeatTimer.current);
         heartbeatTimer.current = null;
       }
-      ws.current?.close();
+      const active = ws.current;
+      ws.current = null;
+      active?.close();
     };
-  }, [accessToken, connect, enabled, explicitToken, invalidateConnection, url]);
+  }, [
+    connect,
+    connectionKey,
+    enabled,
+    hasAuthToken,
+    invalidateConnection,
+    url,
+  ]);
 
   return { ws, send, latency, connectionState: connState };
 }

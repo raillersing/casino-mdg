@@ -37,9 +37,14 @@ export type WalletTransactionDetail = WalletTransaction & {
   }>;
 };
 
-async function get<T>(path: string, accessToken: string): Promise<T> {
+async function get<T>(
+  path: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch(`/api/v1/wallet/${path}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -48,24 +53,31 @@ async function get<T>(path: string, accessToken: string): Promise<T> {
   return payload as T;
 }
 
-export function getWalletBalance(accessToken: string) {
-  return get<WalletBalance>("balance/", accessToken);
+export function getWalletBalance(accessToken: string, signal?: AbortSignal) {
+  return get<WalletBalance>("balance/", accessToken, signal);
 }
 
-export function getWalletTransactions(accessToken: string, currency?: string) {
-  const query = currency ? `?currency=${currency}` : "";
+export function getWalletTransactions(
+  accessToken: string,
+  currency?: string,
+  signal?: AbortSignal,
+) {
+  const query = currency ? `?currency=${encodeURIComponent(currency)}` : "";
   return get<{ results: WalletTransaction[]; count: number }>(
     `transactions/${query}`,
     accessToken,
+    signal,
   );
 }
 
 export function getWalletTransaction(
   accessToken: string,
   transactionId: string,
+  signal?: AbortSignal,
 ) {
   return get<WalletTransactionDetail>(
     `transactions/${transactionId}/`,
     accessToken,
+    signal,
   );
 }
