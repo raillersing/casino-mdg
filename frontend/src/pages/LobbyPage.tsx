@@ -29,7 +29,6 @@ import {
   cancelMatch,
   createTable,
   getMatchmakingStatus,
-  getTables,
   joinTable,
   startBotSimulation,
   queueMatch,
@@ -58,6 +57,7 @@ import { QuickCreateTableSheet } from "@components/game/QuickCreateTableSheet";
 import "../styles/game-lobby-v2.css";
 import { LiveStatsTicker } from "@components/game/LiveStatsTicker";
 import { useLiveStats } from "@hooks/useLiveStats";
+import { useLobbyTables } from "@hooks/useLobbyTables";
 import { GameActivitySummary } from "@components/game/GameActivitySummary";
 import { UniquePlayerStats } from "@components/game/UniquePlayerStats";
 import { haptics } from "@utils/haptics";
@@ -93,10 +93,17 @@ export function LobbyPage() {
     "all",
   );
   const [query, setQuery] = useState("");
-  const [tables, setTables] = useState<GameTable[]>([]);
-  const [loading, setLoading] = useState(true);
+  const accessToken = useGameStore((state) => state.accessToken);
+  const {
+    tables,
+    loading: tablesLoading,
+    tableLoadError,
+    refresh: refreshTables,
+    updateTable,
+  } = useLobbyTables(filter, accessToken);
+  const [tournamentsLoading, setTournamentsLoading] = useState(false);
+  const loading = filter === "tournaments" ? tournamentsLoading : tablesLoading;
   const [error, setError] = useState("");
-  const [tableLoadError, setTableLoadError] = useState("");
   const [joining, setJoining] = useState<string | null>(null);
   const [tableJoinError, setTableJoinError] = useState<{
     id: string;
@@ -120,7 +127,6 @@ export function LobbyPage() {
     }
   }, [tables, searchParams, setSearchParams]);
 
-  const accessToken = useGameStore((state) => state.accessToken);
   const user = useGameStore((state) => state.user);
   const navigate = useNavigate();
 
@@ -345,74 +351,21 @@ export function LobbyPage() {
   }, [urlGameType]);
 
   const refreshData = useCallback(() => {
-    setLoading(true);
     setError("");
-    setTableLoadError("");
     if (filter === "tournaments") {
+      setTournamentsLoading(true);
       getTournaments(accessToken || "")
         .then((res) => setTournaments(res.results || []))
         .catch((reason: Error) => setError(reason.message))
-        .finally(() => setLoading(false));
+        .finally(() => setTournamentsLoading(false));
       return;
     }
-    getTables(filter === "all" ? "Tous" : filter, accessToken || undefined)
-      .then((payload) => setTables(payload.results))
-      .catch((reason: Error) => setTableLoadError(reason.message))
-      .finally(() => setLoading(false));
-  }, [filter, accessToken]);
+    void refreshTables();
+  }, [filter, accessToken, refreshTables]);
 
   useEffect(() => {
-    if (filter === "tournaments") return;
-    let mounted = true;
-    let inFlight = false;
-    const refreshVisibleTables = async () => {
-      if (
-        !mounted ||
-        inFlight ||
-        document.visibilityState !== "visible" ||
-        !navigator.onLine
-      )
-        return;
-      inFlight = true;
-      try {
-        const payload = await getTables(
-          filter === "all" ? "Tous" : filter,
-          accessToken || undefined,
-        );
-        if (mounted) {
-          setTables(payload.results);
-          setTableLoadError("");
-        }
-      } catch {
-        // Preserve the last known list on transient mobile network errors.
-      } finally {
-        inFlight = false;
-      }
-    };
-    const resume = () => {
-      if (document.visibilityState === "visible") void refreshVisibleTables();
-    };
-    // Manual refresh remains available; polling is less costly on 3G/4G.
-    const timer = window.setInterval(() => void refreshVisibleTables(), 15000);
-    document.addEventListener("visibilitychange", resume);
-    window.addEventListener("online", resume);
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", resume);
-      window.removeEventListener("online", resume);
-    };
-  }, [filter, accessToken]);
-
-  // StrictMode replays effects in development. The same filter/token must
-  // not launch a duplicate initial table request.
-  const initialRefreshKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    const key = `${filter}:${accessToken || "guest"}`;
-    if (initialRefreshKeyRef.current === key) return;
-    initialRefreshKeyRef.current = key;
-    refreshData();
-  }, [refreshData, filter, accessToken]);
+    if (filter === "tournaments") refreshData();
+  }, [filter, refreshData]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -708,9 +661,7 @@ export function LobbyPage() {
     });
     try {
       const result = await joinTable(table.id, token, undefined, buyIn);
-      setTables((current) =>
-        current.map((item) => (item.id === table.id ? result.table : item)),
-      );
+      updateTable(result.table);
       navigate(
         `/game/${result.table.game_type}/${result.table.table_code}?table_id=${result.table.id}${result.admission_token ? `&admission_token=${result.admission_token}` : ""}`,
       );

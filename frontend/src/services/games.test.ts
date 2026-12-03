@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { recordGameResult } from "@services/games";
+import { getTables, recordGameResult } from "@services/games";
 
 describe("recordGameResult", () => {
   afterEach(() => {
@@ -47,5 +47,23 @@ describe("recordGameResult", () => {
     await expect(
       recordGameResult("token-1", "game-1", "poker", "win", 250, "bad"),
     ).rejects.toThrow("signature invalide");
+  });
+});
+
+describe("getTables", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("forwards the caller's cancellation signal and identity", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ results: [] }), { status: 200 }),
+    );
+    await getTables("ludo", "test-token", controller.signal);
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/games/tables/?game_type=ludo", {
+      headers: { Authorization: "Bearer test-token" },
+      signal: controller.signal,
+    });
   });
 });

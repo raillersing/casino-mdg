@@ -59,3 +59,48 @@ test("lobby initial data refresh does not duplicate its live-stat request", asyn
   await page.clock.fastForward(15000);
   await expect.poll(() => liveStatsRequests).toBe(2);
 });
+
+test("a slow previous game cannot replace the current lobby", async ({ page }) => {
+  let releaseOld!: () => void;
+  const oldResponse = new Promise<void>((resolve) => {
+    releaseOld = resolve;
+  });
+  let oldStarted = false;
+  const table = (game: string) => ({
+    id: game,
+    table_code: game,
+    name: game === "ludo" ? "Ancienne table Ludo" : "Nouvelle table Domino",
+    game_type: game,
+    stakes: "Gratuit",
+    stake_amount: 0,
+    max_players: 4,
+    player_count: 1,
+    mode: "HUMAN_MATCH",
+    status: "open",
+    is_private: false,
+    joined: false,
+    club_id: null,
+    club_name: null,
+  });
+  await page.route("**/api/v1/games/tables/**", async (route) => {
+    const game = new URL(route.request().url()).searchParams.get("game_type");
+    if (game === "ludo") {
+      oldStarted = true;
+      await oldResponse;
+      await route.fulfill({ json: { results: [table("ludo")] } }).catch(() => {});
+      return;
+    }
+    await route.fulfill({ json: { results: [table("domino")] } });
+  });
+  try {
+    await page.goto("/lobby?filter=ludo");
+    await expect.poll(() => oldStarted).toBe(true);
+    await page.getByRole("button", { name: /Domino Double-Six/ }).click();
+    await expect(page.getByText("Nouvelle table Domino", { exact: true })).toBeVisible();
+    releaseOld();
+    await expect(page.getByText("Ancienne table Ludo", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Nouvelle table Domino", { exact: true })).toBeVisible();
+  } finally {
+    releaseOld();
+  }
+});
