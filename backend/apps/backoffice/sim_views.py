@@ -111,7 +111,8 @@ class SimIntegrityAnomaliesView(APIView):
             combined if category == "all" else conditions[category]
         )
         total = queryset.count()
-        rows = queryset.order_by("-created_at", "-pk")[offset : offset + limit]
+        end = offset + limit
+        rows = queryset.order_by("-created_at", "-pk")[offset:end]
         results = []
         for row in rows:
             flags = []
