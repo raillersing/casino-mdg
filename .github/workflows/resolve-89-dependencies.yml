@@ -1,0 +1,44 @@
+name: Resolve PR89 dependency updates (isolated)
+on:
+  push:
+    branches: [ci-resolution/89-20261203]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Inspect dependency use and resolve lockfile
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          if git grep -n -Ei 'socket[.]io(-client)?|engine[.]io-client' -- . ':!package.json' ':!package-lock.json'; then
+            echo "Socket.IO usage found: preserve and override ws"
+            npm pkg set 'overrides.engine.io-client.ws=8.23.0'
+          else
+            echo "No Socket.IO references found in tracked frontend files: remove unused dependency"
+            npm pkg delete dependencies.socket.io-client
+          fi
+          npm pkg set 'dependencies.react-router-dom=7.18.5'
+          npm install --package-lock-only --ignore-scripts
+          echo 'LOCK_DIFF_BEGIN'
+          git diff -- package.json package-lock.json
+          echo 'LOCK_DIFF_END'
+      - name: Verify lockfile installation and runtime audit
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit --omit=dev
+      - name: Check frontend before transferring patch
+        working-directory: frontend
+        run: |
+          npm run lint
+          bash ../scripts/check-local.sh prettier
+          npm test
+          npm run build
