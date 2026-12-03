@@ -159,7 +159,10 @@ export function Layout({ children }: { children: ReactNode }) {
             const state = useGameStore.getState();
             if (state.accessToken !== accessToken) return;
             if (state.isGuest && w.currency === "SIM")
-              state.setGuestMode(state.user?.displayName || "Invité", w.balance);
+              state.setGuestMode(
+                state.user?.displayName || "Invité",
+                w.balance,
+              );
             if (typeof w.mga_balance === "number")
               updateBalance(w.mga_balance, w.mga_held_balance);
           })
