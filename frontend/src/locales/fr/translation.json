@@ -674,8 +674,17 @@
     "missionClaimed": "Réclamée",
     "missionProgress": "{{progress}} / {{goal}} · +{{reward}} jetons",
     "missionError": "Récompense indisponible",
+    "missionsEmpty": "Aucune mission active pour le moment.",
     "notifications": "Notifications",
     "notificationSettings": "Paramètres des alertes",
+    "notificationInvites": "Invitations de table",
+    "notificationInvitesHint": "Recevoir les invitations de vos amis",
+    "notificationMatchmaking": "Matchmaking",
+    "notificationMatchmakingHint": "Être informé lorsqu’un joueur est trouvé",
+    "notificationTurns": "Tour de jeu",
+    "notificationTurnsHint": "Recevoir un rappel quand c’est à vous",
+    "notificationProduct": "Nouveautés du club",
+    "notificationProductHint": "Recevoir les annonces produit non urgentes",
     "notificationsError": "Impossible de mettre à jour les notifications."
   },
   "support": {

@@ -661,8 +661,17 @@
     "missionClaimed": "Voaray",
     "missionProgress": "{{progress}} / {{goal}} · +{{reward}} jetons",
     "missionError": "Tsy azo ny valisoa",
+    "missionsEmpty": "Tsy misy iraka anio aloha.",
     "notifications": "Fampandrenesana",
     "notificationSettings": "Fikirana fampandrenesana",
+    "notificationInvites": "Fanasana latabatra",
+    "notificationInvitesHint": "Mahazoa fanasana avy amin'ny namana",
+    "notificationMatchmaking": "Matchmaking",
+    "notificationMatchmakingHint": "Ampahafantaro rehefa misy mpilalao tena izy",
+    "notificationTurns": "Anjaranao",
+    "notificationTurnsHint": "Ampahafantaro rehefa anjaranao ny milalao",
+    "notificationProduct": "Vaovao avy amin'ny klioba",
+    "notificationProductHint": "Mahazoa vaovao tsy maika momba ny vokatra",
     "notificationsError": "Tsy nahomby ny fanavaozana ny fampandrenesana."
   },
   "support": {

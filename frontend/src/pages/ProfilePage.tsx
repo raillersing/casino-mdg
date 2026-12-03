@@ -305,9 +305,7 @@ export function ProfilePage() {
         <div className="avatar profile-avatar">{name[0]}</div>
         <div>
           <span className="eyebrow">{t("profile.memberSince")}</span>
-          <h1>
-            {name} <em>Rakoto.</em>
-          </h1>
+          <h1>{name}</h1>
           <p>
             <span className="online-dot" /> {t("profile.online")}
           </p>
@@ -647,32 +645,38 @@ export function ProfilePage() {
                 <h2>{t("profile.missions")}</h2>
               </div>
             </div>
-            {missions.map((mission) => (
-              <div className="activity-row" key={mission.key}>
-                <div>
-                  <strong>{mission.title}</strong>
-                  <span>
-                    {t("profile.missionProgress", {
-                      progress: mission.progress,
-                      goal: mission.goal,
-                      reward: mission.reward,
-                    })}
-                  </span>
+            {missions.length === 0 ? (
+              <p className="profile-missions-empty">
+                {t("profile.missionsEmpty")}
+              </p>
+            ) : (
+              missions.map((mission) => (
+                <div className="activity-row" key={mission.key}>
+                  <div>
+                    <strong>{mission.title}</strong>
+                    <span>
+                      {t("profile.missionProgress", {
+                        progress: mission.progress,
+                        goal: mission.goal,
+                        reward: mission.reward,
+                      })}
+                    </span>
+                  </div>
+                  {mission.claimable ? (
+                    <button
+                      className="text-link"
+                      onClick={() => void claimMission(mission)}
+                    >
+                      {t("profile.missionClaim")}
+                    </button>
+                  ) : (
+                    <small>
+                      {mission.claimed ? t("profile.missionClaimed") : "—"}
+                    </small>
+                  )}
                 </div>
-                {mission.claimable ? (
-                  <button
-                    className="text-link"
-                    onClick={() => void claimMission(mission)}
-                  >
-                    {t("profile.missionClaim")}
-                  </button>
-                ) : (
-                  <small>
-                    {mission.claimed ? t("profile.missionClaimed") : "—"}
-                  </small>
-                )}
-              </div>
-            ))}
+              ))
+            )}
             {missionError && (
               <small className="form-error">{missionError}</small>
             )}

@@ -7,6 +7,7 @@ import App from "./App";
 import "./i18n";
 import "./styles/index.css";
 import "./styles/ux-journeys-v3.css";
+import "./styles/player-design-v4.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

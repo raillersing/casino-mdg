@@ -87,6 +87,7 @@ function CatalogGameCard({
           width={960}
           height={640}
         />
+        <span className="discovery-art-badge">{game.symbol}</span>
       </div>
       <div className="discovery-card-copy">
         <span className="discovery-players">

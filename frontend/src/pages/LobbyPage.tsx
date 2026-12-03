@@ -1729,8 +1729,8 @@ export function LobbyPage() {
                           <h3>{tItem.name}</h3>
                           <span>
                             {tItem.format === "sit_and_go"
-                              ? "⚡ Sit & Go Turbo"
-                              : "🏆 Tournoi MTT"}{" "}
+                              ? "Sit & Go Turbo"
+                              : "Tournoi MTT"}{" "}
                             · {tItem.game_type.toUpperCase()}
                           </span>
                         </div>

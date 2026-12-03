@@ -24,14 +24,37 @@ const FEATURED = [
   {
     id: "belote",
     name: "Belote Malagasy",
+    symbol: "♥",
     players: "4 joueurs · 2 équipes",
     playersMg: "Mpilalao 4 · Ekipa 2",
   },
   {
     id: "ludo",
     name: "Ludo Mada",
+    symbol: "⚄",
     players: "2 à 4 joueurs",
     playersMg: "Mpilalao 2 ka hatramin'ny 4",
+  },
+  {
+    id: "domino",
+    name: "Domino Double-Six",
+    symbol: "⚅",
+    players: "2 à 4 joueurs",
+    playersMg: "Mpilalao 2 ka hatramin'ny 4",
+  },
+  {
+    id: "rami",
+    name: "Rami Malagasy",
+    symbol: "♦",
+    players: "2 à 4 joueurs",
+    playersMg: "Mpilalao 2 ka hatramin'ny 4",
+  },
+  {
+    id: "poker",
+    name: "Poker Texas Hold’em",
+    symbol: "♠",
+    players: "2 à 9 joueurs",
+    playersMg: "Mpilalao 2 ka hatramin'ny 9",
   },
 ] as const;
 
@@ -116,7 +139,10 @@ export function HomePage() {
                 to={`/game/${table.game_type}/${table.table_code}?table_id=${encodeURIComponent(table.id)}`}
               >
                 <span>
-                  <strong>{table.name}</strong>
+                  <strong>
+                    <span className="home-resume-live-dot" aria-hidden="true" />
+                    {table.name}
+                  </strong>
                   <small>{table.game_type.toUpperCase()}</small>
                 </span>
                 <ArrowRight size={19} aria-hidden="true" />
@@ -125,6 +151,53 @@ export function HomePage() {
           </div>
         </section>
       )}
+
+      <section
+        aria-labelledby="home-featured-games"
+        className="home-game-featured"
+      >
+        <div className="home-game-section-heading">
+          <h2 id="home-featured-games">
+            {tr("Découvrir un jeu", "Hahita lalao")}
+          </h2>
+          <Link to="/games">{tr("Tous les jeux", "Ny lalao rehetra")}</Link>
+        </div>
+        <div className="home-game-featured-list">
+          {FEATURED.map((game, index) => (
+            <Link
+              key={game.id}
+              to={`/lobby/${game.id}?action=matchmaking`}
+              onClick={() =>
+                void trackEvent("game_selected", {
+                  game_type: game.id,
+                  metadata: { source: "home_featured", intent: "matchmaking" },
+                })
+              }
+              className="home-game-featured-card"
+            >
+              <div className="home-game-featured-media" aria-hidden="true">
+                <img
+                  src={`/images/games/${game.id}-cover.webp`}
+                  width="480"
+                  height="320"
+                  loading={index < 2 ? "eager" : "lazy"}
+                  decoding="async"
+                  alt=""
+                />
+                <span className="home-game-featured-badge">{game.symbol}</span>
+              </div>
+              <span>
+                <strong>{game.name}</strong>
+                <small>{mg ? game.playersMg : game.players}</small>
+                <em>
+                  {tr("Jouer maintenant", "Hilalao izao")}{" "}
+                  <ArrowRight size={15} aria-hidden="true" />
+                </em>
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section aria-labelledby="home-intents" className="home-game-intents">
         <div className="home-game-section-heading">
@@ -135,7 +208,7 @@ export function HomePage() {
         <div className="home-game-intention-list">
           <Link to="/games?intent=matchmaking" className="home-game-intent">
             <span className="home-game-intent-icon">
-              <UsersRound aria-hidden="true" size={23} />
+              <UsersRound aria-hidden="true" size={22} />
             </span>
             <span>
               <strong>
@@ -152,7 +225,7 @@ export function HomePage() {
           </Link>
           <Link to="/games?intent=create" className="home-game-intent">
             <span className="home-game-intent-icon">
-              <Plus aria-hidden="true" size={23} />
+              <Plus aria-hidden="true" size={22} />
             </span>
             <span>
               <strong>{tr("Créer une table", "Hamorona latabatra")}</strong>
@@ -167,7 +240,7 @@ export function HomePage() {
           </Link>
           <Link to="/games?intent=practice" className="home-game-intent">
             <span className="home-game-intent-icon">
-              <Bot aria-hidden="true" size={23} />
+              <Bot aria-hidden="true" size={22} />
             </span>
             <span>
               <strong>
@@ -182,49 +255,6 @@ export function HomePage() {
             </span>
             <ArrowRight aria-hidden="true" size={18} />
           </Link>
-        </div>
-      </section>
-
-      <section
-        aria-labelledby="home-featured-games"
-        className="home-game-featured"
-      >
-        <div className="home-game-section-heading">
-          <h2 id="home-featured-games">
-            {tr("Découvrir un jeu", "Hahita lalao")}
-          </h2>
-          <Link to="/games">{tr("Tous les jeux", "Ny lalao rehetra")}</Link>
-        </div>
-        <div className="home-game-featured-list">
-          {FEATURED.map((game) => (
-            <Link
-              key={game.id}
-              to={`/lobby/${game.id}?action=matchmaking`}
-              onClick={() =>
-                void trackEvent("game_selected", {
-                  game_type: game.id,
-                  metadata: { source: "home_featured", intent: "matchmaking" },
-                })
-              }
-              className="home-game-featured-card"
-            >
-              <img
-                src={`/images/games/${game.id}-cover.webp`}
-                width="480"
-                height="320"
-                loading="lazy"
-                alt=""
-              />
-              <span>
-                <strong>{game.name}</strong>
-                <small>{mg ? game.playersMg : game.players}</small>
-                <em>
-                  {tr("Jouer maintenant", "Hilalao izao")}{" "}
-                  <ArrowRight size={15} aria-hidden="true" />
-                </em>
-              </span>
-            </Link>
-          ))}
         </div>
       </section>
       <div className="home-game-footer-links">

@@ -148,6 +148,11 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        {language === "MG"
+          ? "Handeha mivantana any amin'ny atiny"
+          : "Aller au contenu principal"}
+      </a>
       {/* Sidebar Desktop */}
       <aside className="sidebar">
         <Link to="/" className="brand-lockup">
@@ -188,9 +193,11 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="sidebar-user">
           {user ? (
             <>
-              <div className="avatar avatar-sm">{user.displayName[0]}</div>
+              <div className="avatar avatar-sm">
+                {(user.displayName || "?")[0]}
+              </div>
               <div>
-                <strong>{user.displayName}</strong>
+                <strong>{user.displayName || t("profile.visitor")}</strong>
                 <small>{t("profile.level", { level: user.level })}</small>
               </div>
             </>
@@ -258,12 +265,14 @@ export function Layout({ children }: { children: ReactNode }) {
             )}
           </div>
           <div className="topbar-actions">
-            <NetworkQualityBadge compact />
+            <span className="topbar-telemetry">
+              <NetworkQualityBadge compact />
+            </span>
             {user && (
               <>
                 <button
                   type="button"
-                  className="icon-button social-hub-btn"
+                  className="icon-button social-hub-btn topbar-action-social topbar-secondary-desktop"
                   onClick={() => setShowSocialModal(true)}
                   title={
                     language === "MG" ? "Namana sy hafatra" : "Amis & Messages"
@@ -271,31 +280,22 @@ export function Layout({ children }: { children: ReactNode }) {
                   aria-label={
                     language === "MG" ? "Namana sy hafatra" : "Amis & Messages"
                   }
-                  style={{
-                    color: "#83aeea",
-                    background: "rgba(131, 174, 234, 0.12)",
-                    borderColor: "rgba(131, 174, 234, 0.3)",
-                  }}
                 >
-                  <Users size={18} />
+                  <Users size={18} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  className="icon-button"
+                  className="icon-button topbar-action-missions topbar-secondary-desktop"
                   onClick={() => setShowMissionsModal(true)}
                   title="Missions quotidiennes & Bonus Série"
                   aria-label="Missions quotidiennes & Bonus Série"
-                  style={{
-                    color: "#ff7043",
-                    background: "rgba(255, 112, 67, 0.12)",
-                    borderColor: "rgba(255, 112, 67, 0.3)",
-                  }}
                 >
-                  <Flame size={18} />
+                  <Flame size={18} aria-hidden="true" />
                 </button>
               </>
             )}
             <button
+              type="button"
               className="language-toggle"
               onClick={() =>
                 void i18n.changeLanguage(language === "FR" ? "mg" : "fr")
@@ -310,17 +310,19 @@ export function Layout({ children }: { children: ReactNode }) {
                 className="top-avatar avatar"
                 aria-label={t("a11y.openProfile")}
               >
-                {user.displayName[0]}
+                {(user.displayName || "?")[0]}
               </Link>
             ) : (
               <Link to="/auth" className="login-link">
-                <LogIn size={16} /> {t("nav.login")}
+                <LogIn size={16} aria-hidden="true" /> {t("nav.login")}
               </Link>
             )}
           </div>
         </header>
 
-        <main className="content">{children}</main>
+        <main id="main-content" className="content">
+          {children}
+        </main>
 
         <DailyMissionsModal
           isOpen={showMissionsModal}
