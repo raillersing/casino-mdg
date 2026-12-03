@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.backoffice.services import record_audit
+from apps.games.models import GameTable
 from apps.support.models import PilotFeedback
 
 from .models import PilotParticipant, ProductEvent
@@ -92,6 +93,45 @@ EVENT_NAMES = {
     "session_paused",
     "game_error",
 }
+
+
+PLAY_JOURNEY_EVENTS = (
+    "game_selected",
+    "matchmaking_started",
+    "human_match_found",
+    "matchmaking_failed",
+    "table_creation_started",
+    "table_created",
+    "table_creation_failed",
+    "table_join_attempted",
+    "table_joined",
+    "table_join_failed",
+    "engine_state_received",
+)
+
+
+def play_journey_by_game(events):
+    # Never expose arbitrary client-supplied game labels or identifiers.
+    by_game = {
+        game: dict.fromkeys(PLAY_JOURNEY_EVENTS, 0)
+        for game, _ in GameTable.GAME_TYPES
+    }
+    unattributed = dict.fromkeys(PLAY_JOURNEY_EVENTS, 0)
+    for row in (
+        events.filter(event_name__in=PLAY_JOURNEY_EVENTS)
+        .order_by()
+        .values("game_type", "event_name")
+        .annotate(count=Count("id"))
+    ):
+        bucket = by_game.get(row["game_type"], unattributed)
+        bucket[row["event_name"]] += row["count"]
+    return {
+        "by_game": [
+            {"game_type": game, "label": label, "events": by_game[game]}
+            for game, label in GameTable.GAME_TYPES
+        ],
+        "unattributed_events": unattributed,
+    }
 
 
 class ProductEventCreateView(APIView):
@@ -183,20 +223,9 @@ class ProductEventSummaryView(APIView):
                     "unit": "events",
                     "events": {
                         name: counts.get(name, 0)
-                        for name in (
-                            "game_selected",
-                            "matchmaking_started",
-                            "human_match_found",
-                            "matchmaking_failed",
-                            "table_creation_started",
-                            "table_created",
-                            "table_creation_failed",
-                            "table_join_attempted",
-                            "table_joined",
-                            "table_join_failed",
-                            "engine_state_received",
-                        )
+                        for name in PLAY_JOURNEY_EVENTS
                     },
+                    **play_journey_by_game(events),
                 },
                 "errors_per_completed_game": (
                     round(counts.get("game_error", 0) / completed, 2)
