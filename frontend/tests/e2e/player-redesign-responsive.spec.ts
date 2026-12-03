@@ -348,7 +348,7 @@ for (const vp of VIEWPORTS) {
         expect(mainBox!.x).toBeGreaterThanOrEqual(sidebarBox!.width - 1);
       } else {
         await expect(page.locator(".bottom-nav")).toBeVisible();
-        await expect(page.locator(".bottom-nav > a")).toHaveCount(4);
+        await expect(page.locator(".bottom-nav > a")).toHaveCount(5);
       }
     }
   });

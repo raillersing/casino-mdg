@@ -213,14 +213,6 @@ export function Layout({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="sidebar-spacer" />
-        <div className="sidebar-promo">
-          <span className="eyebrow">{t("social.club")}</span>
-          <strong>{t("promo.title")}</strong>
-          <p>{t("promo.body")}</p>
-          <Link to="/games" className="text-link">
-            {t("games.create")} →
-          </Link>
-        </div>
         <div className="sidebar-user">
           {user ? (
             <>
@@ -294,12 +286,7 @@ export function Layout({ children }: { children: ReactNode }) {
                       : "Solde indisponible"}
                 </span>
               </Link>
-            ) : (
-              <span className="balance-pill muted">
-                <span className="hide-on-mobile">MDG Game Club</span>
-                <span className="show-on-mobile">♠ MDG</span>
-              </span>
-            )}
+            ) : null}
           </div>
           <div className="topbar-actions">
             <span className="topbar-telemetry">
@@ -408,6 +395,11 @@ export function Layout({ children }: { children: ReactNode }) {
             >
               <Users size={20} />
               <span>{t("nav.myGames", "Mes parties")}</span>
+            </NavLink>
+
+            <NavLink to="/wallet" onClick={() => haptics.tabChange()}>
+              <WalletCards size={20} aria-hidden="true" />
+              <span>{t("nav.wallet")}</span>
             </NavLink>
 
             <NavLink
