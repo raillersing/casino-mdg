@@ -136,7 +136,8 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     };
 
     socket.onclose = () => {
-      if (ws.current !== socket || generation !== connectionGeneration.current) return;
+      if (ws.current !== socket || generation !== connectionGeneration.current)
+        return;
       if (heartbeatTimer.current !== null) {
         window.clearInterval(heartbeatTimer.current);
         heartbeatTimer.current = null;
@@ -169,7 +170,12 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     };
 
     socket.onmessage = (event) => {
-      if (ws.current !== socket || generation !== connectionGeneration.current || closed.current) return;
+      if (
+        ws.current !== socket ||
+        generation !== connectionGeneration.current ||
+        closed.current
+      )
+        return;
       callbacks.current.onMessage?.(event);
       try {
         const message = JSON.parse(String(event.data)) as { type?: string };
@@ -237,7 +243,15 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [accessToken, connect, enabled, explicitToken, invalidateConnection, updateState, url]);
+  }, [
+    accessToken,
+    connect,
+    enabled,
+    explicitToken,
+    invalidateConnection,
+    updateState,
+    url,
+  ]);
 
   useEffect(() => {
     if (!enabled || !url || (!explicitToken && !accessToken)) return;
@@ -258,7 +272,15 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
       previous?.close();
       heartbeatSentAt.current = null;
     };
-  }, [accessToken, connect, connectionKey, enabled, explicitToken, invalidateConnection, url]);
+  }, [
+    accessToken,
+    connect,
+    connectionKey,
+    enabled,
+    explicitToken,
+    invalidateConnection,
+    url,
+  ]);
 
   return { ws, send, latency, connectionState: connState };
 }

@@ -19,7 +19,7 @@ interface Props {
 
 /**
  * Primary game-lobby actions. The matchmaking ticket and the table list
- * remain owned by LobbyPage; this component never invents availability.
+ * remain owned by the lobby hooks; this component never invents availability.
  */
 export function GameLobbyEntryActions({
   gameName,
@@ -99,6 +99,7 @@ export function GameLobbyEntryActions({
             className="game-lobby-cancel"
             type="button"
             onClick={onCancel}
+            disabled={isStarting}
           >
             {tr("Annuler", "Hanafoana")}
           </button>
