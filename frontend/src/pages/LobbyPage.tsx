@@ -26,13 +26,9 @@ import {
   Sliders,
 } from "lucide-react";
 import {
-  cancelMatch,
   createTable,
-  getMatchmakingStatus,
   joinTable,
   startBotSimulation,
-  queueMatch,
-  sendMatchmakingHeartbeat,
   type CreateTablePayload,
   type GameTable,
   type MatchmakingTicket,
@@ -58,6 +54,7 @@ import "../styles/game-lobby-v2.css";
 import { LiveStatsTicker } from "@components/game/LiveStatsTicker";
 import { useLiveStats } from "@hooks/useLiveStats";
 import { useLobbyTables } from "@hooks/useLobbyTables";
+import { useMatchmakingQueue } from "@hooks/useMatchmakingQueue";
 import { GameActivitySummary } from "@components/game/GameActivitySummary";
 import { UniquePlayerStats } from "@components/game/UniquePlayerStats";
 import { haptics } from "@utils/haptics";
@@ -140,16 +137,31 @@ export function LobbyPage() {
         : "belote"
   ) as "poker" | "belote" | "rami" | "ludo" | "domino";
 
-  const [matchStatus, setMatchStatus] = useState<{
-    human_online: number;
-    estimated_wait_seconds: number | null;
-    ticket: MatchmakingTicket | null;
-  }>({ human_online: 0, estimated_wait_seconds: null, ticket: null });
-
-  const [matchError, setMatchError] = useState("");
-  const [queuePending, setQueuePending] = useState(false);
-  const queueRequestInFlightRef = useRef(false);
-  const matchmakingRevisionRef = useRef(0);
+  const navigateToMatch = useCallback(
+    (ticket: MatchmakingTicket) => {
+      const params = ticket.table_id
+        ? `?table_id=${encodeURIComponent(ticket.table_id)}`
+        : "";
+      navigate(`/game/${ticket.game_type}/${ticket.table_code}${params}`, {
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+  const {
+    matchStatus,
+    matchError,
+    setMatchError,
+    queuePending,
+    waitingSeconds,
+    start: startMatchmaking,
+    cancelSearch,
+  } = useMatchmakingQueue(
+    accessToken,
+    matchmakingGame,
+    navigateToMatch,
+    t("app.error"),
+  );
   const [availableMatchSizes, setAvailableMatchSizes] = useState<number[]>([]);
   const [matchSize, setMatchSize] = useState<number | undefined>(undefined);
   useEffect(() => {
@@ -175,8 +187,6 @@ export function LobbyPage() {
       });
     return () => controller.abort();
   }, [matchmakingGame]);
-  const [waitingSeconds, setWaitingSeconds] = useState(0);
-  const queueSeenRef = useRef(false);
   const [showCreateTable, setShowCreateTable] = useState(false);
   const [showQuickCreate, setShowQuickCreate] = useState(false);
   // React StrictMode can replay effects; a URL action must be consumed once.
@@ -367,130 +377,6 @@ export function LobbyPage() {
     if (filter === "tournaments") refreshData();
   }, [filter, refreshData]);
 
-  useEffect(() => {
-    if (!accessToken) return;
-    let mounted = true;
-    let inFlight = false;
-    const refresh = async () => {
-      if (
-        !mounted ||
-        inFlight ||
-        document.visibilityState !== "visible" ||
-        !navigator.onLine
-      )
-        return;
-      inFlight = true;
-      const revision = matchmakingRevisionRef.current;
-      try {
-        const [, status] = await Promise.all([
-          sendMatchmakingHeartbeat(accessToken, matchmakingGame),
-          getMatchmakingStatus(accessToken, matchmakingGame),
-        ]);
-        if (mounted && revision === matchmakingRevisionRef.current) {
-          setMatchStatus({
-            human_online: status.human_online,
-            estimated_wait_seconds: status.estimated_wait_seconds,
-            ticket: status.ticket,
-          });
-        }
-      } catch {
-        // Preserve the ticket until the next successful status request.
-      } finally {
-        inFlight = false;
-      }
-    };
-    const resume = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 15000);
-    document.addEventListener("visibilitychange", resume);
-    window.addEventListener("online", resume);
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", resume);
-      window.removeEventListener("online", resume);
-    };
-  }, [accessToken, matchmakingGame]);
-
-  useEffect(() => {
-    if (!accessToken || matchStatus.ticket?.status !== "queued") return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible" || !navigator.onLine) return;
-      const revision = matchmakingRevisionRef.current;
-      void getMatchmakingStatus(accessToken, matchmakingGame)
-        .then((status) => {
-          if (revision !== matchmakingRevisionRef.current) return;
-          setMatchStatus({
-            human_online: status.human_online,
-            estimated_wait_seconds: status.estimated_wait_seconds,
-            ticket: status.ticket,
-          });
-          if (status.ticket?.status === "matched" && status.ticket.table_code) {
-            void trackEvent("human_match_found", {
-              game_type: status.ticket.game_type,
-              metadata: { table_code: status.ticket.table_code },
-            });
-            const params = status.ticket.table_id
-              ? `?table_id=${encodeURIComponent(status.ticket.table_id)}`
-              : "";
-            navigate(
-              `/game/${status.ticket.game_type}/${status.ticket.table_code}${params}`,
-            );
-          }
-        })
-        .catch(() => undefined);
-    }, 2500);
-    return () => window.clearInterval(timer);
-  }, [accessToken, matchStatus.ticket?.status, matchmakingGame, navigate]);
-
-  useEffect(() => {
-    const ticket = matchStatus.ticket;
-    if (!ticket || ticket.status !== "queued") {
-      setWaitingSeconds(0);
-      return;
-    }
-    const updateWaiting = () => {
-      const elapsed = Math.max(
-        0,
-        Math.floor((Date.now() - Date.parse(ticket.created_at)) / 1000),
-      );
-      setWaitingSeconds(elapsed);
-    };
-    updateWaiting();
-    const timer = window.setInterval(updateWaiting, 1000);
-    return () => window.clearInterval(timer);
-  }, [matchStatus.ticket, matchmakingGame]);
-
-  // A matched ticket discovered on page load must remain a user-controlled
-  // resume action. If this view observed the active queue, redirect when the
-  // backend actually matches the players (also handles heartbeat/poll races).
-  useEffect(() => {
-    queueSeenRef.current = false;
-  }, [matchmakingGame]);
-
-  useEffect(() => {
-    const ticket = matchStatus.ticket;
-    if (ticket?.game_type !== matchmakingGame) return;
-    if (ticket.status === "queued") {
-      queueSeenRef.current = true;
-      return;
-    }
-    if (
-      ticket.status === "matched" &&
-      queueSeenRef.current &&
-      ticket.table_id &&
-      ticket.table_code
-    ) {
-      queueSeenRef.current = false;
-      navigate(
-        `/game/${ticket.game_type}/${ticket.table_code}?table_id=${encodeURIComponent(ticket.table_id)}`,
-        { replace: true },
-      );
-    }
-  }, [matchStatus.ticket, matchmakingGame, navigate]);
-
   const findHuman = useCallback(async () => {
     if (!accessToken) {
       const target =
@@ -500,52 +386,8 @@ export function LobbyPage() {
       navigate(`/auth?next=${encodeURIComponent(target)}`);
       return;
     }
-    // A double tap or StrictMode remount must never send concurrent queue
-    // requests from this mounted lobby. The server is still authoritative.
-    if (queueRequestInFlightRef.current) return;
-    queueRequestInFlightRef.current = true;
-    matchmakingRevisionRef.current += 1;
-    setQueuePending(true);
-    setMatchError("");
-    setWaitingSeconds(0);
-    try {
-      const result = await queueMatch(accessToken, matchmakingGame, matchSize);
-      setMatchStatus((current) => ({ ...current, ticket: result.ticket }));
-      void trackEvent("matchmaking_started", {
-        game_type: matchmakingGame,
-        metadata: { source: "lobby" },
-      });
-      if (result.ticket.status === "matched" && result.ticket.table_code) {
-        void trackEvent("human_match_found", {
-          game_type: result.ticket.game_type,
-          metadata: { table_code: result.ticket.table_code },
-        });
-        const params = result.ticket.table_id
-          ? `?table_id=${encodeURIComponent(result.ticket.table_id)}`
-          : "";
-        navigate(
-          `/game/${result.ticket.game_type}/${result.ticket.table_code}${params}`,
-        );
-      }
-    } catch (reason) {
-      void trackEvent("matchmaking_failed", {
-        game_type: matchmakingGame,
-        metadata: { source: "lobby" },
-      });
-      setMatchError(reason instanceof Error ? reason.message : t("app.error"));
-    } finally {
-      queueRequestInFlightRef.current = false;
-      setQueuePending(false);
-    }
-  }, [
-    accessToken,
-    navigate,
-    matchmakingGame,
-    matchSize,
-    t,
-    isGameLobby,
-    urlGameType,
-  ]);
+    await startMatchmaking(matchSize);
+  }, [accessToken, isGameLobby, urlGameType, navigate, startMatchmaking, matchSize]);
 
   useEffect(() => {
     if (!accessToken || searchParams.get("action") !== "matchmaking") return;
@@ -564,33 +406,6 @@ export function LobbyPage() {
     setSearchParams,
     findHuman,
   ]);
-
-  const cancelSearch = async () => {
-    if (!accessToken || !matchStatus.ticket) return;
-    matchmakingRevisionRef.current += 1;
-    try {
-      const response = await cancelMatch(
-        accessToken,
-        matchStatus.ticket.ticket_id,
-      );
-      // Cancellation can race a successful server allocation. Never erase
-      // the only visible way back to a seat that has already been assigned.
-      queueSeenRef.current = false;
-      if (response.ticket.status === "matched") {
-        setMatchStatus((current) => ({ ...current, ticket: response.ticket }));
-        setMatchError(
-          "La partie a été trouvée avant l'annulation. Rejoignez-la ci-dessous.",
-        );
-        return;
-      }
-      setMatchStatus((current) => ({ ...current, ticket: null }));
-      setMatchError("");
-      setWaitingSeconds(0);
-      void trackEvent("matchmaking_cancelled", { game_type: matchmakingGame });
-    } catch (reason) {
-      setMatchError(reason instanceof Error ? reason.message : t("app.error"));
-    }
-  };
 
   const guestName = useGameStore((state) => state.guestName);
 
