@@ -89,9 +89,7 @@ class QueueDiagnosticsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.data["engine_state_verified"])
         self.assertEqual(response.data["ticket_status_scope"], "all_persisted_tickets")
-        rows = {
-            row["game_type"]: row for row in response.data["ticket_status_by_game"]
-        }
+        rows = {row["game_type"]: row for row in response.data["ticket_status_by_game"]}
         self.assertEqual(set(rows), set(dict(GameTable.GAME_TYPES)))
         self.assertEqual(
             rows["ludo"],
