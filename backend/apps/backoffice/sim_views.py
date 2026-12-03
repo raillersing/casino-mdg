@@ -62,6 +62,7 @@ def sim_integrity_queryset():
         )
     )
 
+
 def sim_integrity_conditions():
     return {
         "missing_side": Q(debit_count=0) | Q(credit_count=0),

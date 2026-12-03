@@ -162,9 +162,7 @@ class BackofficePlayersAndSimTests(TestCase):
         self.assertEqual(first.data["next_offset"], 1)
         row = first.data["results"][0]
         self.assertEqual(row["flags"], ["missing_side"])
-        self.assertEqual(
-            set(row), {"id", "transaction_code", "created_at", "flags"}
-        )
+        self.assertEqual(set(row), {"id", "transaction_code", "created_at", "flags"})
         second = self.client.get(url, {"limit": 1, "offset": 1})
         self.assertEqual(second.data["count"], 2)
         self.assertIsNone(second.data["next_offset"])

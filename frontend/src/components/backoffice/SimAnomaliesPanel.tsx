@@ -42,7 +42,9 @@ export function SimAnomaliesPanel({ token }: { token: string }) {
   return (
     <div style={{ marginBottom: "16px" }}>
       <h3>Transactions SIM signalées</h3>
-      <p>Diagnostic en lecture seule des écritures actuellement enregistrées.</p>
+      <p>
+        Diagnostic en lecture seule des écritures actuellement enregistrées.
+      </p>
       <label htmlFor="sim-anomaly-category">Catégorie</label>
       <select
         id="sim-anomaly-category"
@@ -76,7 +78,9 @@ export function SimAnomaliesPanel({ token }: { token: string }) {
               <div>
                 <strong>{row.transaction_code}</strong>
                 <span>{new Date(row.created_at).toLocaleString("fr-FR")}</span>
-                <small>{row.flags.map((flag) => labels[flag]).join(" · ")}</small>
+                <small>
+                  {row.flags.map((flag) => labels[flag]).join(" · ")}
+                </small>
               </div>
             </div>
           ))}

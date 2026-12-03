@@ -164,10 +164,7 @@ export function getSimSummary(token: string) {
 }
 
 export type SimAnomalyCategory =
-  | "all"
-  | "missing_side"
-  | "unequal_totals"
-  | "wrong_currency";
+  "all" | "missing_side" | "unequal_totals" | "wrong_currency";
 
 export type SimAnomalies = {
   currency: "SIM";
