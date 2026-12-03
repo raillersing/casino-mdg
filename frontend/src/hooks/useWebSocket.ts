@@ -73,6 +73,14 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
 
   const connect = useCallback(async () => {
     const generation = ++connectionGeneration.current;
+    const previous = ws.current;
+    ws.current = null;
+    previous?.close();
+    if (heartbeatTimer.current !== null) {
+      window.clearInterval(heartbeatTimer.current);
+      heartbeatTimer.current = null;
+    }
+    heartbeatSentAt.current = null;
     if (!navigator.onLine) {
       updateState("offline");
       return;
@@ -106,7 +114,11 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     ws.current = socket;
 
     socket.onopen = () => {
-      if (ws.current !== socket || closed.current) {
+      if (
+        ws.current !== socket ||
+        generation !== connectionGeneration.current ||
+        closed.current
+      ) {
         socket.close();
         return;
       }
@@ -135,7 +147,8 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     };
 
     socket.onclose = () => {
-      if (ws.current !== socket) return;
+      if (ws.current !== socket || generation !== connectionGeneration.current)
+        return;
       if (heartbeatTimer.current !== null) {
         window.clearInterval(heartbeatTimer.current);
         heartbeatTimer.current = null;
@@ -168,6 +181,12 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     };
 
     socket.onmessage = (event) => {
+      if (
+        ws.current !== socket ||
+        generation !== connectionGeneration.current ||
+        closed.current
+      )
+        return;
       callbacks.current.onMessage?.(event);
       try {
         const message = JSON.parse(String(event.data)) as { type?: string };
@@ -200,10 +219,12 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
   // Gestion des événements réseau du navigateur (Online / Offline instantané)
   useEffect(() => {
     const handleOnline = () => {
-      if (!enabled || !hasAuthToken) return;
+      if (!enabled || !url || !hasAuthToken) return;
+      const active = ws.current;
       if (
-        ws.current?.readyState === WebSocket.OPEN ||
-        ws.current?.readyState === WebSocket.CONNECTING
+        active &&
+        (active.readyState === WebSocket.OPEN ||
+          active.readyState === WebSocket.CONNECTING)
       ) {
         return;
       }
@@ -216,6 +237,16 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     };
 
     const handleOffline = () => {
+      if (!enabled) return;
+      invalidateConnection();
+      const previous = ws.current;
+      ws.current = null;
+      previous?.close();
+      if (heartbeatTimer.current !== null) {
+        window.clearInterval(heartbeatTimer.current);
+        heartbeatTimer.current = null;
+      }
+      heartbeatSentAt.current = null;
       updateState("offline");
       if (reconnectTimer.current !== null) {
         window.clearTimeout(reconnectTimer.current);
@@ -230,7 +261,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [connect, enabled, hasAuthToken, updateState]);
+  }, [connect, enabled, hasAuthToken, invalidateConnection, updateState, url]);
 
   useEffect(() => {
     if (!enabled || !url || !hasAuthToken) return;
@@ -250,6 +281,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
       const active = ws.current;
       ws.current = null;
       active?.close();
+      heartbeatSentAt.current = null;
     };
   }, [
     connect,

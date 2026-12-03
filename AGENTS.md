@@ -32,10 +32,10 @@ component code and tests before editing.
 
 ## Production and safety
 
-- Keep deployment separate from code validation. Operator-approved direct
-  production deployment is the chosen topology; no new staging server.
-  Disposable CI containers and isolated local test databases are still required.
-- Preserve the Contabo host, IROOA, existing secrets, data, volumes and backups.
+- Deployment is explicitly out of scope until the operator provides a new
+  target and separate deployment instructions. Focus on repository implementation,
+  isolated CI containers and test databases. Do not contact or modify live hosts.
+- Preserve existing secrets, data, volumes, backups and unrelated applications.
   Do not execute tests against production data, expose credentials, disable
   security controls, bypass OTP for existing accounts, or enable real money.
 - Use documented production preflight, backup, smoke and recovery steps.
