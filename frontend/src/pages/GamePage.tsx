@@ -48,7 +48,7 @@ import {
 } from "@services/games";
 import { getWalletBalance } from "@services/wallet";
 import { useGameStore } from "@stores/gameStore";
-import { useWebSocket } from "@hooks/useWebSocket";
+import { useGameSocketSession } from "@hooks/useGameSocketSession";
 import { trackEvent } from "@services/analytics";
 import { TableExitModal } from "@components/game/TableExitModal";
 import { WaitingRoom, type WaitingPlayer } from "@components/game/WaitingRoom";
@@ -1186,6 +1186,7 @@ export function GamePage() {
           sequence?: number;
           payload?: unknown;
         };
+        if (payload.table_id && payload.table_id !== engineTableId) return;
         if (
           closedTableRef.current === engineTableId &&
           ["state", "sync"].includes(payload.type || "")
@@ -1818,70 +1819,17 @@ export function GamePage() {
     }
   }, [pokerWinners, userId]);
 
-  const handleSocketOpen = useCallback(
-    (socket: WebSocket) => {
-      setConnectionState("connected");
-      if (engineTableId)
-        socket.send(
-          JSON.stringify({
-            type: "join",
-            table_id: engineTableId,
-            payload: {
-              game_type: gameType || "poker",
-              role: spectator ? "spectator" : "player",
-            },
-            sequence: sequenceRef.current,
-            timestamp: new Date().toISOString(),
-          }),
-        );
-      if (engineTableId)
-        socket.send(
-          JSON.stringify({
-            type: "sync",
-            table_id: engineTableId,
-            sequence: sequenceRef.current,
-            timestamp: new Date().toISOString(),
-          }),
-        );
-    },
-    [engineTableId, gameType, spectator],
-  );
-  const handleConnectionStateChange = useCallback(
-    (
-      state: "connecting" | "connected" | "reconnecting" | "closed" | "offline",
-    ) => {
-      setConnectionState(state);
-    },
-    [],
-  );
-  const refreshedAdmission = useRef("");
-  useEffect(() => {
-    refreshedAdmission.current = "";
-  }, [admissionToken, engineTableId]);
-  const getConnectionToken = async () => {
-    const ticket = refreshedAdmission.current || admissionToken;
-    if (ticket) {
-      try {
-        const claims = JSON.parse(
-          atob(ticket.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
-        );
-        if (!claims.exp || claims.exp > Date.now() / 1000 + 10) return ticket;
-      } catch {
-        return ticket;
-      }
-    }
-    if (!accessToken || !engineTableId) throw new Error("Admission requise");
-    const admission = await getTableAdmission(engineTableId, accessToken);
-    refreshedAdmission.current = admission.admission_token;
-    return admission.admission_token;
-  };
-  const { ws, send, latency } = useWebSocket(socketUrl, {
-    enabled: Boolean(engineTableId && admissionToken),
-    token: admissionToken || undefined,
-    getConnectionToken,
-    onOpen: handleSocketOpen,
-    onConnectionStateChange: handleConnectionStateChange,
+  const { ws, send, latency } = useGameSocketSession({
+    socketUrl,
+    tableId: engineTableId,
+    gameType,
+    spectator,
+    admissionToken,
+    accessToken,
+    closed: Boolean(engineTableId && closedTableRef.current === engineTableId),
+    sequenceRef,
     onMessage: handleSocketMessage,
+    onConnectionStateChange: setConnectionState,
   });
 
   useEffect(() => {
@@ -1905,19 +1853,6 @@ export function GamePage() {
         game_type: gameType,
       });
   }, [demoAi, gameType]);
-
-  useEffect(() => {
-    if (!engineTableId || (!admissionToken && !accessToken)) return;
-    const heartbeat = window.setInterval(() => {
-      send({
-        type: "heartbeat",
-        table_id: engineTableId,
-        sequence,
-        timestamp: new Date().toISOString(),
-      });
-    }, 15000);
-    return () => window.clearInterval(heartbeat);
-  }, [accessToken, admissionToken, engineTableId, send, sequence]);
 
   useEffect(() => {
     if (!tableId || invitation) return;

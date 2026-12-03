@@ -13,6 +13,7 @@ export type ConnectionState =
 type WebSocketOptions = {
   enabled?: boolean;
   token?: string;
+  connectionKey?: object;
   getConnectionToken?: () => Promise<string>;
   onOpen?: (socket: WebSocket) => void;
   onClose?: () => void;
@@ -41,6 +42,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
   const {
     enabled = true,
     token: explicitToken,
+    connectionKey,
     getConnectionToken,
     onOpen,
     onClose,
@@ -65,6 +67,9 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
 
   const connect = useCallback(async () => {
     const generation = ++connectionGeneration.current;
+    const previous = ws.current;
+    ws.current = null;
+    previous?.close();
     if (!navigator.onLine) {
       updateState("offline");
       return;
@@ -98,7 +103,11 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     ws.current = socket;
 
     socket.onopen = () => {
-      if (ws.current !== socket || closed.current) {
+      if (
+        ws.current !== socket ||
+        generation !== connectionGeneration.current ||
+        closed.current
+      ) {
         socket.close();
         return;
       }
@@ -127,7 +136,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     };
 
     socket.onclose = () => {
-      if (ws.current !== socket) return;
+      if (ws.current !== socket || generation !== connectionGeneration.current) return;
       if (heartbeatTimer.current !== null) {
         window.clearInterval(heartbeatTimer.current);
         heartbeatTimer.current = null;
@@ -160,6 +169,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     };
 
     socket.onmessage = (event) => {
+      if (ws.current !== socket || generation !== connectionGeneration.current || closed.current) return;
       callbacks.current.onMessage?.(event);
       try {
         const message = JSON.parse(String(event.data)) as { type?: string };
@@ -192,7 +202,8 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
   // Gestion des événements réseau du navigateur (Online / Offline instantané)
   useEffect(() => {
     const handleOnline = () => {
-      if (!enabled) return;
+      if (!enabled || !url || (!explicitToken && !accessToken)) return;
+      if (ws.current?.readyState === WebSocket.OPEN) return;
       if (reconnectTimer.current !== null) {
         window.clearTimeout(reconnectTimer.current);
         reconnectTimer.current = null;
@@ -202,6 +213,16 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
     };
 
     const handleOffline = () => {
+      if (!enabled) return;
+      invalidateConnection();
+      const previous = ws.current;
+      ws.current = null;
+      previous?.close();
+      if (heartbeatTimer.current !== null) {
+        window.clearInterval(heartbeatTimer.current);
+        heartbeatTimer.current = null;
+      }
+      heartbeatSentAt.current = null;
       updateState("offline");
       if (reconnectTimer.current !== null) {
         window.clearTimeout(reconnectTimer.current);
@@ -216,7 +237,7 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [connect, enabled, updateState]);
+  }, [accessToken, connect, enabled, explicitToken, invalidateConnection, updateState, url]);
 
   useEffect(() => {
     if (!enabled || !url || (!explicitToken && !accessToken)) return;
@@ -232,9 +253,12 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
         window.clearInterval(heartbeatTimer.current);
         heartbeatTimer.current = null;
       }
-      ws.current?.close();
+      const previous = ws.current;
+      ws.current = null;
+      previous?.close();
+      heartbeatSentAt.current = null;
     };
-  }, [accessToken, connect, enabled, explicitToken, invalidateConnection, url]);
+  }, [accessToken, connect, connectionKey, enabled, explicitToken, invalidateConnection, url]);
 
   return { ws, send, latency, connectionState: connState };
 }
