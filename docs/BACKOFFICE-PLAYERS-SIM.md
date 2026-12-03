@@ -71,3 +71,11 @@ valeur MGA ni identité n'est retournée par ce contrôle agrégé.
 Ce contrôle en lecture seule ne prouve pas la concordance des soldes avec
 les écritures successives ou des snapshots historiques. Aucune correction
 automatique de solde ni activation d'argent réel n'est introduite.
+
+Les super-administrateurs habilités au journal SIM peuvent consulter
+`GET /api/v1/backoffice/sim/integrity/anomalies/?category=all&limit=15&offset=0`.
+La liste paginée expose seulement les identifiants et codes de transaction,
+la date et les catégories détectées. Elle ne contient ni coordonnées, ni
+soldes, ni montants hors SIM. Les filtres sont `all`, `missing_side`,
+`unequal_totals`, `wrong_currency`. Les résultats reflètent l'état courant
+des écritures historiques, pas un journal immuable des anomalies passées.

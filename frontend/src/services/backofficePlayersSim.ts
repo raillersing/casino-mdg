@@ -163,6 +163,38 @@ export function getSimSummary(token: string) {
   return api<SimCashierSummary>(token, "sim/summary/");
 }
 
+export type SimAnomalyCategory =
+  | "all"
+  | "missing_side"
+  | "unequal_totals"
+  | "wrong_currency";
+
+export type SimAnomalies = {
+  currency: "SIM";
+  category: SimAnomalyCategory;
+  count: number;
+  next_offset: number | null;
+  results: Array<{
+    id: string;
+    transaction_code: string;
+    created_at: string;
+    flags: Array<Exclude<SimAnomalyCategory, "all">>;
+  }>;
+};
+
+export function getSimAnomalies(
+  token: string,
+  category: SimAnomalyCategory,
+  offset: number,
+) {
+  const params = new URLSearchParams({
+    category,
+    offset: String(offset),
+    limit: "15",
+  });
+  return api<SimAnomalies>(token, `sim/integrity/anomalies/?${params}`);
+}
+
 export function getSimLedger(token: string) {
   return api<SimLedger>(token, "sim/ledger/?limit=15");
 }

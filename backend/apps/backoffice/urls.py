@@ -21,6 +21,7 @@ from .sim_views import (
     SimAdjustmentDecisionView,
     SimAdjustmentListCreateView,
     SimCashierSummaryView,
+    SimIntegrityAnomaliesView,
     SimLedgerView,
 )
 from .views import AuditEventListView
@@ -81,6 +82,11 @@ urlpatterns = [
         "sim/summary/", SimCashierSummaryView.as_view(), name="backoffice-sim-summary"
     ),
     path("sim/ledger/", SimLedgerView.as_view(), name="backoffice-sim-ledger"),
+    path(
+        "sim/integrity/anomalies/",
+        SimIntegrityAnomaliesView.as_view(),
+        name="backoffice-sim-integrity-anomalies",
+    ),
     path(
         "sim/adjustments/",
         SimAdjustmentListCreateView.as_view(),

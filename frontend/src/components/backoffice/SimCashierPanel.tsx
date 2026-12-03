@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { SimAnomaliesPanel } from "./SimAnomaliesPanel";
 import {
   decideSimGrant,
   getSimGrants,
@@ -154,8 +155,8 @@ export function SimCashierPanel({ token }: { token: string }) {
           <h3>Intégrité des transactions SIM terminées</h3>
           <p>
             Contrôle en lecture seule de toutes les transactions SIM terminées
-            enregistrées. Une transaction peut présenter plusieurs anomalies.
-            Ce contrôle ne certifie pas les soldes.
+            enregistrées. Une transaction peut présenter plusieurs anomalies. Ce
+            contrôle ne certifie pas les soldes.
           </p>
           <div className="stats-grid">
             <div>
@@ -310,6 +311,7 @@ export function SimCashierPanel({ token }: { token: string }) {
       </div>
       {ledger ? (
         <div style={{ marginTop: "18px" }}>
+          <SimAnomaliesPanel token={token} />
           <h3>Journal SIM (15 dernières transactions)</h3>
           {ledger.results.map((tx) => (
             <div className="activity-row" key={tx.id}>
