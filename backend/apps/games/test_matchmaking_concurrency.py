@@ -85,9 +85,7 @@ class MatchmakingConcurrencyTests(TransactionTestCase):
     @patch("apps.games.matchmaking.engine_activity", return_value={})
     def test_two_tabs_share_one_pending_ticket(self, _activity):
         user = self.players[0]
-        results = self.race(
-            [lambda: self.queue(user, "ludo", 2) for _ in range(2)]
-        )
+        results = self.race([lambda: self.queue(user, "ludo", 2) for _ in range(2)])
         self.assertEqual(results[0][0], results[1][0])
         self.assertEqual(sum(created for _, created in results), 1)
         self.assertEqual(
