@@ -175,7 +175,9 @@ def cancel_ticket(user, ticket_id):
         if ticket.status == "queued":
             ticket.status = "cancelled"
             ticket.save(update_fields=["status", "updated_at"])
-        PlayerPresence.objects.filter(user=user).update(
-            status="online", last_seen_at=timezone.now()
-        )
+            # A late cancellation from an older tab must not replace a newer
+            # search or refresh the presence of an already resolved ticket.
+            PlayerPresence.objects.filter(
+                user=user, game_type=ticket.game_type, status="searching"
+            ).update(status="online", last_seen_at=timezone.now())
         return ticket
