@@ -76,6 +76,18 @@ export type MatchmakingDiagnostics = {
   queued_stale: number;
   matched_without_table: number;
   fresh_queued_by_game: Array<{ game_type: string; count: number }>;
+  ticket_status_scope?: "all_persisted_tickets";
+  ticket_status_by_game?: Array<{
+    game_type: string;
+    label: string;
+    queued_fresh: number;
+    queued_stale: number;
+    matched_open: number;
+    matched_running: number;
+    matched_finished: number;
+    matched_without_table: number;
+    cancelled: number;
+  }>;
   stale_sample: Array<{
     ticket_id: string;
     game_type: string;

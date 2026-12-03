@@ -318,6 +318,41 @@ export function GameOperationsPanel({ token }: { token: string }) {
               <span>Associations sans table</span>
             </div>
           </div>
+          {diagnostics.ticket_status_by_game && (
+            <div style={{ overflowX: "auto" }}>
+              <table>
+                <caption>
+                  Tickets enregistrés par jeu · tous les tickets conservés
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Jeu</th>
+                    <th scope="col">Récents</th>
+                    <th scope="col">Périmés</th>
+                    <th scope="col">Table ouverte</th>
+                    <th scope="col">Table en cours (base)</th>
+                    <th scope="col">Table terminée</th>
+                    <th scope="col">Sans table</th>
+                    <th scope="col">Annulés</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {diagnostics.ticket_status_by_game.map((row) => (
+                    <tr key={row.game_type}>
+                      <th scope="row">{row.label}</th>
+                      <td>{row.queued_fresh}</td>
+                      <td>{row.queued_stale}</td>
+                      <td>{row.matched_open}</td>
+                      <td>{row.matched_running}</td>
+                      <td>{row.matched_finished}</td>
+                      <td>{row.matched_without_table}</td>
+                      <td>{row.cancelled}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {diagnostics.stale_sample.map((ticket) => (
             <div className="activity-row" key={ticket.ticket_id}>
               <div>
