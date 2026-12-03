@@ -20,7 +20,9 @@ type Scope = {
   active: boolean;
   revision: number;
   polling: boolean;
+  heartbeatAt: number;
   seenQueue: boolean;
+  resumeOnly: boolean;
   navigated: string | null;
 };
 type Snapshot = {
@@ -48,7 +50,9 @@ export function useMatchmakingQueue(
       active: false,
       revision: 0,
       polling: false,
+      heartbeatAt: 0,
       seenQueue: false,
+      resumeOnly: false,
       navigated: null,
     }),
     [token, game],
@@ -61,6 +65,10 @@ export function useMatchmakingQueue(
   const current = snapshot.scope === scope ? snapshot : empty;
   // Serialize mutations even across game switches in the same mounted lobby.
   const mutation = useRef<Scope | null>(null);
+  const navigateRef = useRef(navigateToMatch);
+  useEffect(() => {
+    navigateRef.current = navigateToMatch;
+  }, [navigateToMatch]);
   const [busy, setBusy] = useState(false);
   const [waitingSeconds, setWaitingSeconds] = useState(0);
   const update = useCallback(
@@ -85,7 +93,7 @@ export function useMatchmakingQueue(
         scope.seenQueue = false;
         return;
       }
-      if (ticket.status === "queued") scope.seenQueue = true;
+      if (ticket.status === "queued" && !scope.resumeOnly) scope.seenQueue = true;
       if (
         ticket.status === "matched" &&
         autoNavigate &&
@@ -97,11 +105,11 @@ export function useMatchmakingQueue(
         scope.seenQueue = false;
         scope.navigated = ticket.ticket_id;
         void trackEvent("human_match_found", { game_type: scope.game });
-        navigateToMatch(ticket);
+        navigateRef.current(ticket);
       }
       if (ticket.status !== "queued") scope.seenQueue = false;
     },
-    [scope, navigateToMatch],
+    [scope],
   );
 
   const refresh = useCallback(
@@ -118,8 +126,10 @@ export function useMatchmakingQueue(
       scope.polling = true;
       const revision = scope.revision;
       try {
-        if (heartbeat)
+        if (heartbeat || Date.now() >= scope.heartbeatAt) {
           await sendMatchmakingHeartbeat(scope.token, scope.game);
+          scope.heartbeatAt = Date.now() + 15000;
+        }
         if (!scope.active || revision !== scope.revision) return;
         const status = await getMatchmakingStatus(scope.token, scope.game);
         if (!scope.active || revision !== scope.revision) return;
@@ -144,7 +154,6 @@ export function useMatchmakingQueue(
   );
 
   useEffect(() => {
-    if (!scope.token) return;
     scope.active = true;
     const revision = ++scope.revision;
     const resume = () => void refresh(true);
@@ -193,6 +202,7 @@ export function useMatchmakingQueue(
       scope.revision += 1;
       setBusy(true);
       scope.seenQueue = true;
+      scope.resumeOnly = false;
       scope.navigated = null;
       update((previous) => ({ ...previous, pending: true, error: "" }));
       try {
@@ -232,6 +242,7 @@ export function useMatchmakingQueue(
     mutation.current = scope;
     scope.revision += 1;
     scope.seenQueue = false;
+    scope.resumeOnly = true;
     setBusy(true);
     try {
       const result = await cancelMatch(scope.token, ticket.ticket_id);
