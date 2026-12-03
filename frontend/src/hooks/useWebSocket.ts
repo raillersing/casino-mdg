@@ -220,9 +220,11 @@ export function useWebSocket(url: string, options: WebSocketOptions = {}) {
   useEffect(() => {
     const handleOnline = () => {
       if (!enabled || !url || !hasAuthToken) return;
+      const active = ws.current;
       if (
-        ws.current?.readyState === WebSocket.OPEN ||
-        ws.current?.readyState === WebSocket.CONNECTING
+        active &&
+        (active.readyState === WebSocket.OPEN ||
+          active.readyState === WebSocket.CONNECTING)
       ) {
         return;
       }

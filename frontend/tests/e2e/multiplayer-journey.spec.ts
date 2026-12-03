@@ -118,20 +118,24 @@ async function stubGameApis(page: Page) {
   await page.addInitScript(() => {
     const messages: string[] = [];
     class MockWebSocket {
+      static CONNECTING = 0;
       static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
       static instances: MockWebSocket[] = [];
       id = MockWebSocket.instances.length;
       onopen: (() => void) | null = null;
       onclose: (() => void) | null = null;
       onerror: (() => void) | null = null;
       onmessage: ((event: MessageEvent<string>) => void) | null = null;
-      readyState = 0;
+      readyState = MockWebSocket.CONNECTING;
       joined = false;
 
       constructor(public url: string) {
         MockWebSocket.instances.push(this);
         window.setTimeout(() => {
-          this.readyState = 1;
+          if (this.readyState !== MockWebSocket.CONNECTING) return;
+          this.readyState = MockWebSocket.OPEN;
           this.onopen?.();
         }, 0);
       }
@@ -320,7 +324,8 @@ async function stubGameApis(page: Page) {
       }
 
       close() {
-        this.readyState = 3;
+        if (this.readyState === MockWebSocket.CLOSED) return;
+        this.readyState = MockWebSocket.CLOSED;
         this.onclose?.();
       }
     }
