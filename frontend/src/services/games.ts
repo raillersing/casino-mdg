@@ -56,12 +56,17 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return payload as T;
 }
 
-export function getTables(gameType?: string, accessToken?: string) {
+export function getTables(
+  gameType?: string,
+  accessToken?: string,
+  signal?: AbortSignal,
+) {
   const query =
     gameType && gameType !== "Tous"
       ? `?game_type=${gameType.toLowerCase()}`
       : "";
   return request<{ results: GameTable[] }>(`tables/${query}`, {
+    signal,
     headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
   });
 }
