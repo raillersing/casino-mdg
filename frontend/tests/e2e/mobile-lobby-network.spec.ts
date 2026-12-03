@@ -66,6 +66,10 @@ test("a slow previous game cannot replace the current lobby", async ({ page }) =
     releaseOld = resolve;
   });
   let oldStarted = false;
+  let finishOld!: () => void;
+  const oldFinished = new Promise<void>((resolve) => {
+    finishOld = resolve;
+  });
   const table = (game: string) => ({
     id: game,
     table_code: game,
@@ -87,7 +91,13 @@ test("a slow previous game cannot replace the current lobby", async ({ page }) =
     if (game === "ludo") {
       oldStarted = true;
       await oldResponse;
-      await route.fulfill({ json: { results: [table("ludo")] } }).catch(() => {});
+      try {
+        await route.fulfill({ json: { results: [table("ludo")] } });
+      } catch {
+        // Changing the game cancels the request in the browser.
+      } finally {
+        finishOld();
+      }
       return;
     }
     await route.fulfill({ json: { results: [table("domino")] } });
@@ -98,6 +108,7 @@ test("a slow previous game cannot replace the current lobby", async ({ page }) =
     await page.getByRole("button", { name: /Domino Double-Six/ }).click();
     await expect(page.getByText("Nouvelle table Domino", { exact: true })).toBeVisible();
     releaseOld();
+    await oldFinished;
     await expect(page.getByText("Ancienne table Ludo", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Nouvelle table Domino", { exact: true })).toBeVisible();
   } finally {

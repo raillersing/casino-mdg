@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTables, type GameTable } from "@services/games";
 
 type Scope = {
+  filter: string;
+  accessToken: string | null;
   active: boolean;
   revision: number;
   request: AbortController | null;
@@ -20,8 +22,7 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
   const enabled = filter !== "tournaments";
   // Each filter and identity owns its results, even before effects run.
   const scope = useMemo<Scope>(
-    () => ({ active: false, revision: 0, request: null }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () => ({ filter, accessToken, active: false, revision: 0, request: null }),
     [filter, accessToken],
   );
   const empty = useMemo<Snapshot>(
@@ -44,9 +45,7 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
       const revision = ++scope.revision;
       scope.request = controller;
       const valid = () =>
-        scope.active &&
-        scope.revision === revision &&
-        !controller.signal.aborted;
+        scope.active && scope.revision === revision && !controller.signal.aborted;
       const update = (change: Partial<Snapshot>) =>
         setSnapshot((previous) =>
           valid()
@@ -60,8 +59,8 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
       if (foreground) update({ loading: true, error: "" });
       try {
         const payload = await getTables(
-          filter === "all" ? "Tous" : filter,
-          accessToken || undefined,
+          scope.filter === "all" ? "Tous" : scope.filter,
+          scope.accessToken || undefined,
           controller.signal,
         );
         update({ tables: payload.results, error: "", loading: false });
@@ -69,7 +68,8 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
         // A background outage must not erase the last successful snapshot.
         if (foreground) {
           update({
-            error: reason instanceof Error ? reason.message : "Chargement impossible.",
+            error:
+              reason instanceof Error ? reason.message : "Chargement impossible.",
             loading: false,
           });
         }
@@ -77,7 +77,7 @@ export function useLobbyTables(filter: string, accessToken: string | null) {
         if (scope.request === controller) scope.request = null;
       }
     },
-    [accessToken, empty, enabled, filter, scope],
+    [empty, enabled, scope],
   );
 
   useEffect(() => {

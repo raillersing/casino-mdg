@@ -61,9 +61,12 @@ describe("getTables", () => {
       new Response(JSON.stringify({ results: [] }), { status: 200 }),
     );
     await getTables("ludo", "test-token", controller.signal);
-    expect(fetchMock).toHaveBeenCalledWith("/api/v1/games/tables/?game_type=ludo", {
-      headers: { Authorization: "Bearer test-token" },
-      signal: controller.signal,
-    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/games/tables/?game_type=ludo",
+      {
+        headers: { Authorization: "Bearer test-token" },
+        signal: controller.signal,
+      },
+    );
   });
 });
