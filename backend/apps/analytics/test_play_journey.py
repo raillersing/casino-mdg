@@ -108,3 +108,36 @@ class PlayJourneyTelemetryTests(TestCase):
                 total,
             )
         self.assertNotContains(response, "private-client-label")
+
+    def test_heartbeat_percentile_uses_nearest_rank_and_valid_numeric_samples(self):
+        staff = User.objects.create_user(
+            email="journey-latency@mdg.local",
+            phone="+261340009983",
+            display_name="Journey Admin",
+            is_staff=True,
+        )
+        self.client.force_authenticate(staff)
+        url = "/api/v1/analytics/summary/"
+        empty = self.client.get(url).data["heartbeat_latency_ms"]
+        self.assertEqual(empty, {"samples": 0, "average": None, "p95": None})
+
+        def add_latency(value):
+            ProductEvent.objects.create(
+                id=uuid.uuid4(),
+                event_name="heartbeat_latency",
+                metadata={"latency_ms": value},
+            )
+
+        add_latency(10)
+        self.assertEqual(self.client.get(url).data["heartbeat_latency_ms"]["p95"], 10)
+        add_latency(1000)
+        for invalid in (True, False, -1, 120001, "500", None):
+            add_latency(invalid)
+        two = self.client.get(url).data["heartbeat_latency_ms"]
+        self.assertEqual(two, {"samples": 2, "average": 505.0, "p95": 1000})
+
+        for _ in range(18):
+            add_latency(20)
+        twenty = self.client.get(url).data["heartbeat_latency_ms"]
+        self.assertEqual(twenty["samples"], 20)
+        self.assertEqual(twenty["p95"], 20)
