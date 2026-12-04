@@ -55,6 +55,40 @@ class ProductEventApiTests(TestCase):
         )
         self.assertEqual(conflict.status_code, 409)
 
+    def test_replay_cannot_change_event_dimensions(self):
+        payload = {
+            "event_id": self.event_id,
+            "event_name": "game_selected",
+            "anonymous_id": "anon-1",
+            "session_id": "session-1",
+            "mode": "HUMAN_MATCH",
+            "game_type": "ludo",
+            "metadata": {"source": "home"},
+        }
+        first = self.client.post("/api/v1/analytics/events/", payload, format="json")
+        self.assertEqual(first.status_code, 202)
+        for field, value in (
+            ("anonymous_id", "anon-2"),
+            ("session_id", "session-2"),
+            ("mode", "DEMO_AI"),
+            ("game_type", "domino"),
+        ):
+            with self.subTest(field=field):
+                response = self.client.post(
+                    "/api/v1/analytics/events/",
+                    {**payload, field: value},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(set(response.data), {"detail"})
+        event = ProductEvent.objects.get(pk=self.event_id)
+        for field in ("anonymous_id", "session_id", "mode", "game_type"):
+            self.assertEqual(getattr(event, field), payload[field])
+        retry = self.client.post("/api/v1/analytics/events/", payload, format="json")
+        self.assertEqual(retry.status_code, 202)
+        self.assertFalse(retry.data["created"])
+        self.assertEqual(ProductEvent.objects.count(), 1)
+
     def test_summary_is_staff_only(self):
         self.client.post(
             "/api/v1/analytics/events/",

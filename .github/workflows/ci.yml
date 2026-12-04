@@ -283,9 +283,11 @@ jobs:
           CANDIDATE_DIR: ${{ runner.temp }}/npm-remediation
         run: |
           mkdir -p "$CANDIDATE_DIR"
-          cp package.json package-lock.json "$CANDIDATE_DIR/"
+          # Resolve a new candidate without reading the old lockfile.
+          # The checked-in manifest and lockfile remain untouched.
+          cp package.json "$CANDIDATE_DIR/"
           cd "$CANDIDATE_DIR"
-          npm update cross-spawn brace-expansion fast-uri js-yaml source-map-js vite vitest @vitest/mocker --package-lock-only --ignore-scripts
+          npm install --package-lock-only --ignore-scripts --no-audit
           npm audit --include=dev --json --audit-level=none > audit-after.json
           node -e 'const r = require("./audit-after.json"); if (r.error || !r.metadata?.vulnerabilities || !r.vulnerabilities) throw new Error("Invalid audit report"); console.log(JSON.stringify(r.metadata.vulnerabilities));'
 
