@@ -51,7 +51,7 @@ test("mobile navigation puts games and my parties within one tap", async ({
   await page.goto("/");
   const nav = page.locator(".bottom-nav");
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole("link")).toHaveCount(4);
+  await expect(nav.getByRole("link")).toHaveCount(5);
   await nav.getByRole("link", { name: "Jeux", exact: true }).click();
   await expect(page).toHaveURL(/\/games$/);
   await nav.getByRole("link", { name: "Mes parties" }).click();
@@ -90,6 +90,23 @@ test("home offers a clear public-games path and does not show false activity", a
   ).toBe(true);
   await playButton.click();
   await expect(page).toHaveURL(/\/games\?intent=matchmaking$/);
+});
+
+test("mobile visitors can reach their wallet from the main navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+  const nav = page.locator(".bottom-nav");
+  await expect(nav.getByRole("link")).toHaveCount(5);
+  const wallet = nav.getByRole("link", { name: "Portefeuille" });
+  await expect(wallet).toBeVisible();
+  await wallet.click();
+  await expect(page).toHaveURL(/\/wallet$/);
+  await expect(wallet).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
 });
 
 test("my parties distinguishes engine-confirmed games from reserved seats", async ({

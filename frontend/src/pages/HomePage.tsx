@@ -1,13 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  Bot,
-  KeyRound,
-  Plus,
-  UsersRound,
-  Gamepad2,
-} from "lucide-react";
+import { ArrowRight, Bot, KeyRound, Plus, Gamepad2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useGameStore } from "@stores/gameStore";
 import { trackEvent } from "@services/analytics";
@@ -90,6 +83,37 @@ export function HomePage() {
 
   return (
     <div className="club-home home-game-v2">
+      {resumable.length > 0 && (
+        <section
+          className="home-game-resume"
+          aria-labelledby="home-resume-title"
+        >
+          <div className="home-game-section-heading">
+            <h2 id="home-resume-title">
+              {tr("Reprendre ma partie", "Hanohy ny lalaoko")}
+            </h2>
+            <Link to="/mes-parties">{tr("Mes parties", "Ny lalaoko")}</Link>
+          </div>
+          <div className="home-game-resume-list">
+            {resumable.slice(0, 3).map((table) => (
+              <Link
+                key={table.id}
+                to={`/game/${table.game_type}/${table.table_code}?table_id=${encodeURIComponent(table.id)}`}
+              >
+                <span>
+                  <strong>
+                    <span className="home-resume-live-dot" aria-hidden="true" />
+                    {table.name}
+                  </strong>
+                  <small>{table.game_type.toUpperCase()}</small>
+                </span>
+                <ArrowRight size={19} aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="home-game-hero" aria-labelledby="home-title">
         <img
           src="/images/games/belote-cover.webp"
@@ -98,7 +122,6 @@ export function HomePage() {
           alt=""
         />
         <div className="home-game-hero-content">
-          <span className="home-game-eyebrow">MDG GAME CLUB</span>
           <h1 id="home-title">
             {tr("Une partie, ensemble ?", "Andao hiara-hilalao?")}
           </h1>
@@ -148,37 +171,6 @@ export function HomePage() {
           {joinError && <p role="alert">{joinError}</p>}
         </div>
       </section>
-
-      {resumable.length > 0 && (
-        <section
-          className="home-game-resume"
-          aria-labelledby="home-resume-title"
-        >
-          <div className="home-game-section-heading">
-            <h2 id="home-resume-title">
-              {tr("Reprendre ma partie", "Hanohy ny lalaoko")}
-            </h2>
-            <Link to="/mes-parties">{tr("Mes parties", "Ny lalaoko")}</Link>
-          </div>
-          <div className="home-game-resume-list">
-            {resumable.slice(0, 3).map((table) => (
-              <Link
-                key={table.id}
-                to={`/game/${table.game_type}/${table.table_code}?table_id=${encodeURIComponent(table.id)}`}
-              >
-                <span>
-                  <strong>
-                    <span className="home-resume-live-dot" aria-hidden="true" />
-                    {table.name}
-                  </strong>
-                  <small>{table.game_type.toUpperCase()}</small>
-                </span>
-                <ArrowRight size={19} aria-hidden="true" />
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
 
       <section
         aria-labelledby="home-featured-games"
@@ -234,23 +226,6 @@ export function HomePage() {
           </h2>
         </div>
         <div className="home-game-intention-list">
-          <Link to="/games?intent=matchmaking" className="home-game-intent">
-            <span className="home-game-intent-icon">
-              <UsersRound aria-hidden="true" size={22} />
-            </span>
-            <span>
-              <strong>
-                {tr("Jouer avec d'autres", "Hilalao amin'ny hafa")}
-              </strong>
-              <small>
-                {tr(
-                  "Tables ouvertes et recherche de joueurs",
-                  "Latabatra misokatra sy fitadiavana mpilalao",
-                )}
-              </small>
-            </span>
-            <ArrowRight aria-hidden="true" size={18} />
-          </Link>
           <Link to="/games?intent=create" className="home-game-intent">
             <span className="home-game-intent-icon">
               <Plus aria-hidden="true" size={22} />

@@ -88,6 +88,61 @@ class MatchmakingApiTests(TestCase):
         cancelled = self.client.delete(f"/api/v1/games/matchmaking/queue/{ticket_id}/")
         self.assertEqual(cancelled.status_code, 200)
         self.assertEqual(cancelled.data["ticket"]["status"], "cancelled")
+        self.assertEqual(PlayerPresence.objects.get(user=self.first).status, "online")
+
+    def test_late_cancel_of_previous_game_preserves_current_presence(self):
+        self.client.force_authenticate(self.first)
+        old = self.client.post(
+            "/api/v1/games/matchmaking/queue/",
+            {"game_type": "ludo", "target_size": 2},
+            format="json",
+        )
+        current = self.client.post(
+            "/api/v1/games/matchmaking/queue/",
+            {"game_type": "poker", "target_size": 2},
+            format="json",
+        )
+        self.assertEqual(old.status_code, 201)
+        self.assertEqual(current.status_code, 201)
+        before = PlayerPresence.objects.get(user=self.first)
+        self.assertEqual(before.game_type, "poker")
+        self.assertEqual(before.status, "searching")
+        ticket_id = old.data["ticket"]["ticket_id"]
+        cancelled = self.client.delete(f"/api/v1/games/matchmaking/queue/{ticket_id}/")
+        self.assertEqual(cancelled.status_code, 200)
+        self.assertEqual(cancelled.data["ticket"]["status"], "cancelled")
+        after = PlayerPresence.objects.get(user=self.first)
+        self.assertEqual(after.game_type, "poker")
+        self.assertEqual(after.status, "searching")
+        self.assertEqual(after.last_seen_at, before.last_seen_at)
+        active = MatchmakingTicket.objects.get(pk=current.data["ticket"]["ticket_id"])
+        self.assertEqual(active.status, "queued")
+
+    def test_late_cancel_of_expired_ticket_preserves_replacement(self):
+        self.client.force_authenticate(self.first)
+        old = self.client.post(
+            "/api/v1/games/matchmaking/queue/",
+            {"game_type": "ludo", "target_size": 2},
+            format="json",
+        )
+        ticket_id = old.data["ticket"]["ticket_id"]
+        MatchmakingTicket.objects.filter(pk=ticket_id).update(
+            updated_at=timezone.now() - timedelta(minutes=3)
+        )
+        current = self.client.post(
+            "/api/v1/games/matchmaking/queue/",
+            {"game_type": "ludo", "target_size": 2},
+            format="json",
+        )
+        self.assertEqual(current.status_code, 201)
+        before = PlayerPresence.objects.get(user=self.first)
+        cancelled = self.client.delete(f"/api/v1/games/matchmaking/queue/{ticket_id}/")
+        self.assertEqual(cancelled.status_code, 200)
+        after = PlayerPresence.objects.get(user=self.first)
+        self.assertEqual(after.status, "searching")
+        self.assertEqual(after.last_seen_at, before.last_seen_at)
+        active = MatchmakingTicket.objects.get(pk=current.data["ticket"]["ticket_id"])
+        self.assertEqual(active.status, "queued")
 
     @patch("apps.games.views.requests.post")
     def test_bot_simulation_session_is_idempotent_and_declares_bots(self, post):

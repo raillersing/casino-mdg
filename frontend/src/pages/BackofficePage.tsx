@@ -22,6 +22,7 @@ import {
   updatePilotIncidentStatus,
   updatePilotParticipantStatus,
   type LiveDashboardData,
+  type PlayJourneyTelemetry,
   type PilotParticipant,
   type PilotSession,
   type ModerationMessage,
@@ -113,6 +114,7 @@ export function BackofficePage() {
     unique_actors: number;
     unique_sessions: number;
     funnel: Record<string, number>;
+    play_journey?: PlayJourneyTelemetry;
     errors_per_completed_game: number | null;
     reconnections_succeeded: number;
     heartbeat_latency_ms: {
@@ -738,6 +740,50 @@ export function BackofficePage() {
               <div className="empty-wallet">Chargement des métriques.</div>
             )}
           </section>
+          {productSummary?.play_journey?.by_game && (
+            <section className="activity-card" style={{ gridColumn: "1 / -1" }}>
+              <h3>Parcours par jeu · 7 derniers jours</h3>
+              <p>
+                Événements déclarés par les clients, non vérifiés par le moteur.
+                Ces volumes ne représentent ni des joueurs uniques ni des
+                parties confirmées.
+              </p>
+              <div style={{ overflowX: "auto" }}>
+                <table>
+                  <caption>Volumes de télémétrie client par jeu</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Jeu</th>
+                      <th scope="col">Recherches</th>
+                      <th scope="col">Matchs signalés</th>
+                      <th scope="col">Échecs de recherche</th>
+                      <th scope="col">Entrées signalées</th>
+                      <th scope="col">États moteur reçus (client)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ...productSummary.play_journey.by_game,
+                      {
+                        game_type: "unattributed",
+                        label: "Non attribué",
+                        events: productSummary.play_journey.unattributed_events,
+                      },
+                    ].map((row) => (
+                      <tr key={row.game_type}>
+                        <th scope="row">{row.label}</th>
+                        <td>{row.events.matchmaking_started}</td>
+                        <td>{row.events.human_match_found}</td>
+                        <td>{row.events.matchmaking_failed}</td>
+                        <td>{row.events.table_joined}</td>
+                        <td>{row.events.engine_state_received}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           <section className="activity-card" style={{ gridColumn: "1 / -1" }}>
             <div
               className="chat-head"
