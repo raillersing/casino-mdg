@@ -138,7 +138,8 @@ class ProductEventApiTests(TestCase):
         self.assertEqual(response.data["reconnections_succeeded"], 1)
         self.assertEqual(response.data["heartbeat_latency_ms"]["samples"], 3)
         self.assertEqual(response.data["heartbeat_latency_ms"]["average"], 200)
-        self.assertEqual(response.data["heartbeat_latency_ms"]["p95"], 200)
+        # Nearest rank: ceil(0.95 * 3) = 3, so the third sample is P95.
+        self.assertEqual(response.data["heartbeat_latency_ms"]["p95"], 300)
 
     def test_summary_calculates_eligible_d1_and_d7_retention(self):
         now = timezone.now()

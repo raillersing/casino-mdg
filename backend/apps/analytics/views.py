@@ -197,10 +197,12 @@ class ProductEventSummaryView(APIView):
             float(event.metadata["latency_ms"])
             for event in events.filter(event_name="heartbeat_latency")
             if isinstance(event.metadata, dict)
-            and isinstance(event.metadata.get("latency_ms"), (int, float))
-            and 0 <= float(event.metadata["latency_ms"]) <= 120000
+            and type(event.metadata.get("latency_ms")) in (int, float)
+            and 0 <= event.metadata["latency_ms"] <= 120000
         )
-        p95_index = max(0, int(len(heartbeat_latencies) * 0.95) - 1)
+        # Nearest-rank P95: ceil(95 * n / 100), converted to a zero-based index.
+        # Integer arithmetic avoids floating-point rounding at rank boundaries.
+        p95_index = (95 * len(heartbeat_latencies) + 99) // 100 - 1
         return Response(
             {
                 "window": "7d",
