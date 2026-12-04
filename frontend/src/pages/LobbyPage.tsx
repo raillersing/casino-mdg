@@ -626,25 +626,6 @@ export function LobbyPage() {
               <ArrowLeft size={16} />{" "}
               {t("discovery.allGames") || "Tous les jeux"}
             </Link>
-
-            <span
-              style={{
-                fontSize: "13px",
-                color: "var(--gold)",
-                fontWeight: 600,
-                background: "rgba(211, 176, 107, 0.1)",
-                padding: "4px 12px",
-                borderRadius: "20px",
-                border: "1px solid rgba(211, 176, 107, 0.25)",
-              }}
-            >
-              {mg ? "Azo ampiasaina" : "Disponible"} :{" "}
-              {typeof user?.mgaBalance === "number"
-                ? `${user.mgaBalance.toLocaleString()} Ar`
-                : mg
-                  ? "Tsy azo jerena ny solde"
-                  : "Solde indisponible"}
-            </span>
           </div>
 
           <div
@@ -673,14 +654,6 @@ export function LobbyPage() {
               {selectedGameMeta.icon}
             </div>
             <div>
-              <span
-                className="home-eyebrow"
-                style={{ color: selectedGameMeta.color }}
-              >
-                {mg
-                  ? "1 · Latabatry ny lalao voafidy"
-                  : "1 · Tables du jeu choisi"}
-              </span>
               <h1
                 style={{
                   margin: "2px 0 0",

@@ -281,6 +281,33 @@ jobs:
         working-directory: frontend
         run: npm run test:e2e
 
+      - name: Set up Python for isolated real-stack acceptance
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install isolated backend dependencies
+        run: |
+          python -m venv backend/.venv
+          backend/.venv/bin/python -m pip install -r backend/requirements/requirements.txt
+
+      - name: Build frontend for real-stack acceptance
+        working-directory: frontend
+        run: npm run build
+
+      - name: Run isolated real-stack multiplayer acceptance
+        env:
+          E2E_REPORT_PATH: ${{ runner.temp }}/kajitik-real-e2e.json
+        run: bash scripts/real-e2e/run_isolated_e2e.sh
+
+      - name: Upload real-stack acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-multiplayer-acceptance
+          path: ${{ runner.temp }}/kajitik-real-e2e.json
+          if-no-files-found: warn
+
   docker-build:
     name: Docker Images and Compose Validation
     runs-on: ubuntu-latest

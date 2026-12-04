@@ -171,7 +171,6 @@ export function GamesPage() {
   return (
     <div className="discovery-page">
       <header className="discovery-heading">
-        <span className="eyebrow">MDG GAME CLUB</span>
         <h1>
           {isCreating
             ? mg

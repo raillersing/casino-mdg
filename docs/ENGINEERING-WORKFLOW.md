@@ -89,3 +89,15 @@ Record the exact commit and test results; all acceptance criteria met or listed
 as open. For a production task, merged does not mean deployed, and deployed
 does not mean functionally verified. For code-only work, explicitly state
 production was not touched.
+
+## Real-stack acceptance evidence
+
+The existing Frontend E2E job runs the mocked browser suite first, then builds
+the production frontend and runs the isolated five-game acceptance harness.
+The latter uses disposable PostgreSQL/Redis/Go containers, a local Django
+process and synthetic test accounts; no production host or data is involved.
+Download the `real-multiplayer-acceptance` artifact from the exact CI run.
+A missing artifact or failed scenario is not evidence of acceptance.
+The checked-in historical JSON remains historical; do not overwrite it with
+an unverified run. The acceptance harness uses fixed container names and
+loopback ports: run only on a disposable development/CI Docker daemon.
