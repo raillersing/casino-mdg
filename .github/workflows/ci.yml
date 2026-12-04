@@ -256,6 +256,24 @@ jobs:
         working-directory: frontend
         run: npm audit --omit=dev
 
+      - name: Collect full dependency audit evidence
+        if: always()
+        working-directory: frontend
+        env:
+          AUDIT_REPORT: ${{ runner.temp }}/npm-audit-full.json
+        run: |
+          # Findings are retained for issue #60; production audit above remains blocking.
+          npm audit --include=dev --json --audit-level=none > "$AUDIT_REPORT"
+          node -e 'const r = require(process.env.AUDIT_REPORT); if (r.error || !r.metadata?.vulnerabilities || !r.vulnerabilities) throw new Error("Invalid npm audit report"); console.log(JSON.stringify(r.metadata.vulnerabilities));'
+
+      - name: Upload full dependency audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-full
+          path: ${{ runner.temp }}/npm-audit-full.json
+          if-no-files-found: error
+
   frontend-e2e:
     name: Frontend E2E
     runs-on: ubuntu-latest
