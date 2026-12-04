@@ -45,3 +45,17 @@ Le statut de déclaration/autorisation reste **non confirmé**.
   de production avec monitoring, rollback et approbation humaine.
 
 **Aucun contrôle ci-dessus ne doit activer des opérations monétaires réelles.**
+
+## Qualification des dépendances npm (issue #60)
+
+Le job Frontend Tests conserve le contrôle bloquant `npm audit --omit=dev`.
+Il collecte également le rapport JSON complet avec les dépendances de
+développement incluses. L'artefact `npm-audit-full` est rattaché au run
+GitHub Actions de la révision testée. Un échec de collecte ou un rapport
+invalide fait échouer la collecte ; les alertes du périmètre complet restent
+à traiter et ne sont pas assimilées à un audit de production réussi.
+Le choix `--audit-level=none` ne filtre pas les alertes du rapport, mais
+évite de bloquer les autres lots pour la dette d'outillage déjà suivie.
+Ne pas modifier le lockfile manuellement ni utiliser `npm audit fix --force`
+sans analyser les ruptures de compatibilité. Voir
+https://docs.npmjs.com/cli/v10/commands/npm-audit/.
