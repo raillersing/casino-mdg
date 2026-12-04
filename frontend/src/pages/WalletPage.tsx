@@ -336,36 +336,29 @@ export function WalletPage() {
     <div className="page-stack wallet-page">
       <div className="page-title-row">
         <div>
-          <span className="eyebrow">{t("wallet.title")}</span>
           <h1>{t("wallet.title")}</h1>
           <p>{t("wallet.pageLead")}</p>
         </div>
-        <div className="wallet-header-actions">
-          {isVisitor ? (
-            <Link to="/auth?next=%2Fwallet" className="button button-gold">
-              <LogIn size={17} /> {t("wallet.signInToAccess")}
-            </Link>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setIsWithdrawalOpen(true)}
-                disabled={!canWithdraw}
-              >
-                <ArrowUpRight size={17} /> {withdrawButtonLabel}
-              </button>
-              <button
-                type="button"
-                className="button button-gold"
-                onClick={() => setIsDepositOpen(true)}
-                disabled={!canDeposit}
-              >
-                <Smartphone size={17} /> {depositButtonLabel}
-              </button>
-            </>
-          )}
-        </div>
+        {!isVisitor && (
+          <div className="wallet-header-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setIsWithdrawalOpen(true)}
+              disabled={!canWithdraw}
+            >
+              <ArrowUpRight size={17} /> {withdrawButtonLabel}
+            </button>
+            <button
+              type="button"
+              className="button button-gold"
+              onClick={() => setIsDepositOpen(true)}
+              disabled={!canDeposit}
+            >
+              <Smartphone size={17} /> {depositButtonLabel}
+            </button>
+          </div>
+        )}
       </div>
 
       {isVisitor && (
@@ -842,30 +835,6 @@ export function WalletPage() {
               <span>Orange Money</span>
               <span>Airtel Money</span>
             </div>
-            {isVisitor ? (
-              <Link
-                to="/auth?next=%2Fwallet"
-                className="button button-gold full"
-                style={{ marginTop: "12px" }}
-              >
-                <LogIn size={16} /> {t("wallet.signInToDeposit")}
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className="button button-gold full"
-                onClick={() => setIsDepositOpen(true)}
-                disabled={!canDeposit}
-                style={{ marginTop: "12px" }}
-              >
-                <Smartphone size={16} />{" "}
-                {isLivePayment
-                  ? t("wallet.depositAsideLive")
-                  : isSandboxPayment
-                    ? t("wallet.depositAsideSandbox")
-                    : t("wallet.depositActionUnavailable")}
-              </button>
-            )}
             {isStale && (
               <p className="wallet-withdraw-hint">
                 {t("wallet.withdrawHintStale")}

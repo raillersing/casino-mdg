@@ -14,6 +14,8 @@ rand_secret() {
   python3 -c 'import secrets; print(secrets.token_hex(24))'
 }
 
+# Never run with an inherited production settings module or remote database.
+export DJANGO_SETTINGS_MODULE="config.settings"
 export DEBUG="True"
 export ALLOWED_HOSTS="127.0.0.1,localhost,host.docker.internal"
 export DB_ENGINE="django.db.backends.postgresql"
@@ -71,6 +73,7 @@ for i in $(seq 1 40); do
   fi
   sleep 0.5
 done
+docker exec -e PGPASSWORD="${DB_PASSWORD}" casino-audit-pg psql -h 127.0.0.1 -U "${DB_USER}" -d "${DB_NAME}" -c "SELECT 1" >/dev/null
 
 echo "[3/7] Running Django migrations and seeding 5 isolated test accounts..."
 cd "${REPO_DIR}/backend"
@@ -134,6 +137,7 @@ for i in $(seq 1 30); do
   fi
   sleep 0.5
 done
+curl -sf http://127.0.0.1:18080/health >/dev/null 2>&1 || curl -sf http://127.0.0.1:18080/healthz >/dev/null
 
 echo "[6/7] Starting prod_proxy.mjs on 127.0.0.1:18090 serving frontend/dist..."
 cd "${REPO_DIR}"
@@ -146,6 +150,7 @@ for i in $(seq 1 20); do
   fi
   sleep 0.5
 done
+curl -sf http://127.0.0.1:18090/ >/dev/null
 
 echo "[7/7] Running real-stack multi-session Playwright E2E scenarios..."
 COMMIT_SHA="$(git rev-parse HEAD)"

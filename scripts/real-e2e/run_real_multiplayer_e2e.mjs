@@ -66,6 +66,20 @@ const report = {
   scenarios: [],
 };
 
+function sanitizeError(err) {
+  // Playwright can include admission URLs and account tokens in errors.
+  let message = err instanceof Error ? err.message : String(err);
+  for (const account of TOKENS) {
+    for (const secret of [account.access, account.refresh]) {
+      if (secret) message = message.replaceAll(secret, "[redacted]");
+    }
+  }
+  return message
+    .replace(/([?&](?:admission_token|token)=)[^&\s"'<>]+/gi, "$1[redacted]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted]")
+    .slice(0, 2000);
+}
+
 async function recordScenario(scenario, game, sessionsCount, fn) {
   const entry = {
     game,
@@ -82,7 +96,7 @@ async function recordScenario(scenario, game, sessionsCount, fn) {
     console.log(`  ✓ PASS`, JSON.stringify(entry.metrics));
   } catch (err) {
     entry.status = "FAIL";
-    entry.error = err instanceof Error ? err.message : String(err);
+    entry.error = sanitizeError(err);
     console.error(`  ✘ FAIL: ${entry.error}`);
   }
   report.scenarios.push(entry);
@@ -769,6 +783,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(sanitizeError(err));
   process.exit(1);
 });
