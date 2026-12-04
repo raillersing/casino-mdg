@@ -153,7 +153,7 @@ class ProductEventCreateView(APIView):
             return Response({"detail": "metadata trop volumineuse."}, status=400)
         defaults = {
             "event_name": event_name,
-            "user": request.user if request.user.is_authenticated else None,
+            "user_id": request.user.pk if request.user.is_authenticated else None,
             "anonymous_id": str(data.get("anonymous_id", ""))[:128],
             "session_id": str(data.get("session_id", ""))[:128],
             "mode": str(data.get("mode", ""))[:40],
@@ -164,8 +164,9 @@ class ProductEventCreateView(APIView):
             event, created = ProductEvent.objects.get_or_create(
                 id=event_id, defaults=defaults
             )
-        if not created and (
-            event.event_name != event_name or event.metadata != metadata
+        # Replays must agree with every stored dimension, not only event name.
+        if not created and any(
+            getattr(event, field) != value for field, value in defaults.items()
         ):
             return Response({"detail": "event_id déjà utilisé."}, status=409)
         return Response({"event_id": str(event.id), "created": created}, status=202)
