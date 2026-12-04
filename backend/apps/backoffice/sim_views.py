@@ -1,7 +1,7 @@
 """SIM-only financial read model and segregated dual-control grant workflow."""
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.response import Response
@@ -42,6 +42,106 @@ def serialize_grant(grant):
     }
 
 
+def sim_integrity_queryset():
+    """Inspect completed SIM transactions without modifying any ledger row."""
+    return (
+        WalletTransaction.objects.filter(currency_code="SIM", status="completed")
+        .order_by()
+        .annotate(
+            debit_count=Count("entries", filter=Q(entries__entry_type="debit")),
+            credit_count=Count("entries", filter=Q(entries__entry_type="credit")),
+            debit_total=Sum(
+                "entries__amount", filter=Q(entries__entry_type="debit"), default=0
+            ),
+            credit_total=Sum(
+                "entries__amount", filter=Q(entries__entry_type="credit"), default=0
+            ),
+            foreign_entries=Count(
+                "entries", filter=~Q(entries__account__currency_code="SIM")
+            ),
+        )
+    )
+
+
+def sim_integrity_conditions():
+    return {
+        "missing_side": Q(debit_count=0) | Q(credit_count=0),
+        "unequal_totals": ~Q(debit_total=F("credit_total")),
+        "wrong_currency": Q(foreign_entries__gt=0),
+    }
+
+
+def sim_transaction_integrity():
+    conditions = sim_integrity_conditions()
+    missing_side = conditions["missing_side"]
+    unequal_totals = conditions["unequal_totals"]
+    wrong_currency = conditions["wrong_currency"]
+    return sim_integrity_queryset().aggregate(
+        checked=Count("pk"),
+        missing_side=Count("pk", filter=missing_side),
+        unequal_totals=Count("pk", filter=unequal_totals),
+        wrong_currency=Count("pk", filter=wrong_currency),
+        anomalous=Count("pk", filter=missing_side | unequal_totals | wrong_currency),
+    )
+
+
+class SimIntegrityAnomaliesView(APIView):
+    """Restricted, paginated drill-down; no ledger writes or foreign amounts."""
+
+    permission_classes = [BackofficeCapabilityPermission]
+    capability_by_method = {"GET": "sim.ledger"}
+
+    def get(self, request):
+        if not request.user.is_superuser:
+            return Response({"detail": "Accès comptable restreint."}, status=403)
+        page = paginate(request)
+        if page is None:
+            return Response({"detail": "Pagination invalide."}, status=400)
+        limit, offset = page
+        category = request.query_params.get("category", "all")
+        conditions = sim_integrity_conditions()
+        if category not in ("all", *conditions):
+            return Response({"detail": "Catégorie inconnue."}, status=400)
+        combined = (
+            conditions["missing_side"]
+            | conditions["unequal_totals"]
+            | conditions["wrong_currency"]
+        )
+        queryset = sim_integrity_queryset().filter(
+            combined if category == "all" else conditions[category]
+        )
+        total = queryset.count()
+        end = offset + limit
+        rows = queryset.order_by("-created_at", "-pk")[offset:end]
+        results = []
+        for row in rows:
+            flags = []
+            if not row.debit_count or not row.credit_count:
+                flags.append("missing_side")
+            if row.debit_total != row.credit_total:
+                flags.append("unequal_totals")
+            if row.foreign_entries:
+                flags.append("wrong_currency")
+            results.append(
+                {
+                    "id": str(row.pk),
+                    "transaction_code": row.transaction_code,
+                    "created_at": row.created_at.isoformat(),
+                    "flags": flags,
+                }
+            )
+        return Response(
+            {
+                "currency": "SIM",
+                "category": category,
+                "count": total,
+                "next_offset": offset + limit if offset + limit < total else None,
+                "results": results,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+
 class SimCashierSummaryView(APIView):
     permission_classes = [BackofficeCapabilityPermission]
     capability_by_method = {"GET": "sim.summary"}
@@ -74,6 +174,7 @@ class SimCashierSummaryView(APIView):
                 "entries_debit_sim": debit,
                 "entries_credit_sim": credit,
                 "ledger_entries_balanced": debit == credit,
+                "transaction_integrity": sim_transaction_integrity(),
                 "pending_adjustments": BalanceAdjustmentRequest.objects.filter(
                     status="pending"
                 ).count(),

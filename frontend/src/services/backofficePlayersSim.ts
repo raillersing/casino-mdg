@@ -50,6 +50,13 @@ export type SimCashierSummary = {
   entries_debit_sim: number;
   entries_credit_sim: number;
   ledger_entries_balanced: boolean;
+  transaction_integrity?: {
+    checked: number;
+    missing_side: number;
+    unequal_totals: number;
+    wrong_currency: number;
+    anomalous: number;
+  };
   pending_adjustments: number;
   money_mode: "simulation_only";
   generated_at: string;
@@ -154,6 +161,35 @@ export function changePlayerStatus(
 
 export function getSimSummary(token: string) {
   return api<SimCashierSummary>(token, "sim/summary/");
+}
+
+export type SimAnomalyCategory =
+  "all" | "missing_side" | "unequal_totals" | "wrong_currency";
+
+export type SimAnomalies = {
+  currency: "SIM";
+  category: SimAnomalyCategory;
+  count: number;
+  next_offset: number | null;
+  results: Array<{
+    id: string;
+    transaction_code: string;
+    created_at: string;
+    flags: Array<Exclude<SimAnomalyCategory, "all">>;
+  }>;
+};
+
+export function getSimAnomalies(
+  token: string,
+  category: SimAnomalyCategory,
+  offset: number,
+) {
+  const params = new URLSearchParams({
+    category,
+    offset: String(offset),
+    limit: "15",
+  });
+  return api<SimAnomalies>(token, `sim/integrity/anomalies/?${params}`);
 }
 
 export function getSimLedger(token: string) {

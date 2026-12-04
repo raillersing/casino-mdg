@@ -97,6 +97,131 @@ class BackofficePlayersAndSimTests(TestCase):
         self.assertEqual(journal.data["results"][0]["currency"], "SIM")
         self.assertEqual(len(journal.data["results"][0]["entries"]), 2)
 
+    def test_sim_integrity_detects_offsetting_anomalies(self):
+        credit_simulation_bonus(self.player)
+        player_account = LedgerAccount.objects.get(
+            user=self.player, account_type="player", currency_code="SIM"
+        )
+        system_account = LedgerAccount.objects.get(
+            user__isnull=True, account_type="platform", currency_code="SIM"
+        )
+        for direction, account in (
+            ("debit", system_account),
+            ("credit", player_account),
+        ):
+            tx = WalletTransaction.objects.create(
+                transaction_code=f"sim-unpaired-{direction}",
+                user=self.player,
+                type="bonus",
+                direction=direction,
+                amount=50,
+                status="completed",
+                currency_code="SIM",
+            )
+            LedgerEntry.objects.create(
+                transaction=tx,
+                account=account,
+                entry_type=direction,
+                amount=50,
+                balance_after=account.balance,
+            )
+        self.login(self.staff)
+        response = self.client.get("/api/v1/backoffice/sim/summary/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["ledger_entries_balanced"])
+        self.assertEqual(
+            response.data["transaction_integrity"],
+            {
+                "checked": 3,
+                "missing_side": 2,
+                "unequal_totals": 2,
+                "wrong_currency": 0,
+                "anomalous": 2,
+            },
+        )
+
+    def test_sim_anomalies_are_paginated_and_restricted(self):
+        for index in range(2):
+            WalletTransaction.objects.create(
+                transaction_code=f"sim-no-entry-{index}",
+                user=self.player,
+                type="bonus",
+                direction="credit",
+                amount=50,
+                status="completed",
+                currency_code="SIM",
+            )
+        credit_simulation_bonus(self.player)
+        url = "/api/v1/backoffice/sim/integrity/anomalies/"
+        self.login(self.staff)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.login(self.admin)
+        first = self.client.get(url, {"category": "missing_side", "limit": 1})
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.data["count"], 2)
+        self.assertEqual(first.data["next_offset"], 1)
+        row = first.data["results"][0]
+        self.assertEqual(row["flags"], ["missing_side"])
+        self.assertEqual(set(row), {"id", "transaction_code", "created_at", "flags"})
+        second = self.client.get(url, {"limit": 1, "offset": 1})
+        self.assertEqual(second.data["count"], 2)
+        self.assertIsNone(second.data["next_offset"])
+        self.assertNotEqual(row["id"], second.data["results"][0]["id"])
+        self.assertEqual(
+            self.client.get(url, {"category": "wrong_currency"}).data["count"], 0
+        )
+        self.assertEqual(self.client.get(url, {"category": "invalid"}).status_code, 400)
+        self.assertEqual(self.client.get(url, {"limit": 101}).status_code, 400)
+        self.assertEqual(WalletTransaction.objects.count(), 3)
+
+    def test_sim_integrity_excludes_mga_and_pending_but_flags_mixed_currency(self):
+        sim = LedgerAccount.objects.create(
+            user=self.player, account_type="player", currency_code="SIM"
+        )
+        mga = LedgerAccount.objects.create(
+            user=self.player, account_type="player", currency_code="MGA"
+        )
+        for code, currency, status in (
+            ("mixed", "SIM", "completed"),
+            ("mga", "MGA", "completed"),
+            ("pending", "SIM", "pending"),
+        ):
+            tx = WalletTransaction.objects.create(
+                transaction_code=f"sim-integrity-{code}",
+                user=self.player,
+                type="bonus",
+                direction="credit",
+                amount=50,
+                currency_code=currency,
+                status=status,
+            )
+            if code == "mixed":
+                for direction, account in (("debit", mga), ("credit", sim)):
+                    LedgerEntry.objects.create(
+                        transaction=tx,
+                        account=account,
+                        entry_type=direction,
+                        amount=50,
+                        balance_after=0,
+                    )
+        self.login(self.player)
+        self.assertEqual(
+            self.client.get("/api/v1/backoffice/sim/summary/").status_code, 403
+        )
+        self.login(self.staff)
+        response = self.client.get("/api/v1/backoffice/sim/summary/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["transaction_integrity"],
+            {
+                "checked": 1,
+                "missing_side": 0,
+                "unequal_totals": 0,
+                "wrong_currency": 1,
+                "anomalous": 1,
+            },
+        )
+
     def request_grant(self, amount=2500, key=None, target=None, reason=None):
         return self.client.post(
             "/api/v1/backoffice/sim/adjustments/",

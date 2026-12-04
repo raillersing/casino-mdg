@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { SimAnomaliesPanel } from "./SimAnomaliesPanel";
 import {
   decideSimGrant,
   getSimGrants,
@@ -149,6 +150,38 @@ export function SimCashierPanel({ token }: { token: string }) {
           </div>
         </div>
       )}
+      {summary?.transaction_integrity && (
+        <div style={{ marginTop: "16px" }}>
+          <h3>Intégrité des transactions SIM terminées</h3>
+          <p>
+            Contrôle en lecture seule de toutes les transactions SIM terminées
+            enregistrées. Une transaction peut présenter plusieurs anomalies. Ce
+            contrôle ne certifie pas les soldes.
+          </p>
+          <div className="stats-grid">
+            <div>
+              <strong>{summary.transaction_integrity.checked}</strong>
+              <span>Transactions contrôlées</span>
+            </div>
+            <div>
+              <strong>{summary.transaction_integrity.anomalous}</strong>
+              <span>Transactions avec anomalie</span>
+            </div>
+            <div>
+              <strong>{summary.transaction_integrity.missing_side}</strong>
+              <span>Débit ou crédit manquant</span>
+            </div>
+            <div>
+              <strong>{summary.transaction_integrity.unequal_totals}</strong>
+              <span>Débits et crédits inégaux</span>
+            </div>
+            <div>
+              <strong>{summary.transaction_integrity.wrong_currency}</strong>
+              <span>Écriture hors SIM</span>
+            </div>
+          </div>
+        </div>
+      )}
       <div style={{ display: "grid", gap: "10px", marginTop: "16px" }}>
         <h3>Demander une dotation SIM</h3>
         <label className="field-label" htmlFor="sim-grant-player">
@@ -278,6 +311,7 @@ export function SimCashierPanel({ token }: { token: string }) {
       </div>
       {ledger ? (
         <div style={{ marginTop: "18px" }}>
+          <SimAnomaliesPanel token={token} />
           <h3>Journal SIM (15 dernières transactions)</h3>
           {ledger.results.map((tx) => (
             <div className="activity-row" key={tx.id}>
