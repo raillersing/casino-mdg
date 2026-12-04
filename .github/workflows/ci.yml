@@ -274,6 +274,29 @@ jobs:
           path: ${{ runner.temp }}/npm-audit-full.json
           if-no-files-found: error
 
+      # Temporary candidate-generation step for this remediation PR only.
+      # Remove before merging; review and commit the generated manifest/lock together.
+      - name: Generate compatible npm remediation candidate
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/60-npm-compatible-updates'
+        working-directory: frontend
+        env:
+          CANDIDATE_DIR: ${{ runner.temp }}/npm-remediation
+        run: |
+          mkdir -p "$CANDIDATE_DIR"
+          cp package.json package-lock.json "$CANDIDATE_DIR/"
+          cd "$CANDIDATE_DIR"
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=none
+          npm audit --include=dev --json --audit-level=none > audit-after.json
+          node -e 'const r = require("./audit-after.json"); if (r.error || !r.metadata?.vulnerabilities || !r.vulnerabilities) throw new Error("Invalid audit report"); console.log(JSON.stringify(r.metadata.vulnerabilities));'
+
+      - name: Upload npm remediation candidate
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/60-npm-compatible-updates'
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-compatible-remediation
+          path: ${{ runner.temp }}/npm-remediation/
+          if-no-files-found: error
+
   frontend-e2e:
     name: Frontend E2E
     runs-on: ubuntu-latest
