@@ -49,8 +49,8 @@ export async function trackEvent(
   eventName: ProductEventName,
   context: EventContext = {},
 ) {
-  const token = localStorage.getItem("mdg_access_token");
   try {
+    const token = localStorage.getItem("mdg_access_token");
     await fetch("/api/v1/analytics/events/", {
       method: "POST",
       headers: {
