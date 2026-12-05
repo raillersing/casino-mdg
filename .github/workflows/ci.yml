@@ -287,7 +287,12 @@ jobs:
           # The checked-in manifest and lockfile remain untouched.
           cp package.json "$CANDIDATE_DIR/"
           cd "$CANDIDATE_DIR"
-          npm install --package-lock-only --ignore-scripts --no-audit
+          # npm 10 can crash resolving optional peer sets (npm/cli#9787).
+          # Use the newer resolver only for candidate generation.
+          npx --yes --package=npm@11.21.3 -- npm --version
+          npx --yes --package=npm@11.21.3 -- npm install --package-lock-only --ignore-scripts --no-audit --strict-peer-deps
+          # Ensure the existing CI npm version can consume the generated lock.
+          npm ci --ignore-scripts --no-audit
           npm audit --include=dev --json --audit-level=none > audit-after.json
           node -e 'const r = require("./audit-after.json"); if (r.error || !r.metadata?.vulnerabilities || !r.vulnerabilities) throw new Error("Invalid audit report"); console.log(JSON.stringify(r.metadata.vulnerabilities));'
 
@@ -296,7 +301,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: npm-compatible-remediation
-          path: ${{ runner.temp }}/npm-remediation/
+          path: |
+            ${{ runner.temp }}/npm-remediation/package.json
+            ${{ runner.temp }}/npm-remediation/package-lock.json
+            ${{ runner.temp }}/npm-remediation/audit-after.json
           if-no-files-found: error
 
   frontend-e2e:
